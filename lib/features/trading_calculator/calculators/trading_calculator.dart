@@ -39,7 +39,7 @@ class TradingCalculator {
     final roundTripFee = positionValue * feePercent / 100 * 2;
     final riskAmount = positionValue * (entryPrice - stopPrice).abs() / entryPrice;
     final rewardAmount = positionValue * (targetPrice - entryPrice).abs() / entryPrice;
-    final riskRewardRatio = riskAmount == 0 ? 0 : rewardAmount / riskAmount;
+    final riskRewardRatio = riskAmount == 0.0 ? 0.0 : rewardAmount / riskAmount;
 
     return TradingCalculatorResult(
       positionValue: positionValue,
