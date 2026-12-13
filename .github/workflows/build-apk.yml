@@ -19,6 +19,7 @@ on:
       - feature/account-performance-unified
       - technical_chart
       - feature/lbankchartfutures
+      - feature/trading-calculator
     paths:
       - '.github/workflows/build-apk.yml'
       - 'lib/**'
