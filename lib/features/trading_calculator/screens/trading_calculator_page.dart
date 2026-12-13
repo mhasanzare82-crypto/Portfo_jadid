@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../../core/market_data/market_data_service.dart';
@@ -31,6 +32,8 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
   final _symbol = TextEditingController(text: 'BTCUSDT');
   final _margin = TextEditingController(text: '100');
   final _leverage = TextEditingController(text: '10');
+  final _volumeDisplay = TextEditingController(text: '1000');
+  final FocusNode _symbolFocusNode = FocusNode();
   final _entry = TextEditingController();
   final _stop = TextEditingController();
   final _target = TextEditingController();
@@ -49,6 +52,7 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
   bool _loadingAssets = true;
   String _marginMode = 'isolated';
   int _priceDecimals = 2;
+  double _stopTargetStepPercent = 0.1;
   TradingCalculatorResult? _result;
   String? _error;
   String? _marketError;
@@ -66,6 +70,7 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
     ]) {
       controller.addListener(_onInputChanged);
     }
+    _syncVolumeDisplay();
     unawaited(_loadAssets());
     unawaited(_initializeMarket());
   }
@@ -109,6 +114,8 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
       controller.removeListener(_onInputChanged);
       controller.dispose();
     }
+    _volumeDisplay.dispose();
+    _symbolFocusNode.dispose();
     super.dispose();
   }
 
@@ -117,7 +124,22 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
     setState(() {
       _result = null;
       _error = null;
+      _syncVolumeDisplay();
     });
+  }
+
+  void _syncVolumeDisplay() {
+    final margin = _value(_margin) ?? 0;
+    final leverage = _value(_leverage) ?? 0;
+    final next = (margin * leverage).toStringAsFixed(2);
+    if (_volumeDisplay.text != next) _volumeDisplay.text = next;
+  }
+
+  void _changePrice(TextEditingController controller, double direction) {
+    final current = _value(controller);
+    if (current == null || current <= 0) return;
+    final next = current * (1 + direction * _stopTargetStepPercent / 100);
+    if (next > 0) controller.text = _format(next);
   }
 
   double? _value(TextEditingController controller) =>
@@ -176,6 +198,203 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
     final current = _value(_leverage) ?? 1;
     _leverage.text = _format((current + delta).clamp(1, 125).toDouble(), decimals: 2);
     _syncLiquidation();
+  }
+
+
+
+  void _changeDollarRate(double delta) {
+    final current = _value(_dollarRate) ?? 0;
+    _dollarRate.text = _format(
+      (current + delta).clamp(0, double.infinity).toDouble(),
+      decimals: 0,
+    );
+  }
+
+  String _metricValue(double? value, {int decimals = 2, String suffix = ''}) {
+    if (value == null || !value.isFinite) return '—';
+    return _format(value, decimals: decimals) + suffix;
+  }
+
+  Widget _buildQuickSummarySection() {
+    final entry = _value(_entry);
+    final stop = _value(_stop);
+    final target = _value(_target);
+    final margin = _value(_margin);
+    final leverage = _value(_leverage);
+    final live = _livePrice;
+    final quantity = entry != null && entry > 0 && margin != null && leverage != null
+        ? margin * leverage / entry
+        : null;
+    final liquidation = _value(_liquidation);
+    final stopDistance = entry != null && entry > 0 && stop != null
+        ? (entry - stop).abs() / entry * 100
+        : null;
+    final targetDistance = entry != null && entry > 0 && target != null
+        ? (target - entry).abs() / entry * 100
+        : null;
+    final liquidationDistance = entry != null && entry > 0 && liquidation != null
+        ? (entry - liquidation).abs() / entry * 100
+        : null;
+    final loss = quantity != null && entry != null && stop != null
+        ? (entry - stop).abs() * quantity
+        : null;
+    final profit = quantity != null && entry != null && target != null
+        ? (target - entry).abs() * quantity
+        : null;
+    final rr = loss != null && loss > 0 && profit != null ? profit / loss : null;
+    final livePnl = live != null && live > 0 && entry != null && entry > 0 && quantity != null
+        ? (live - entry) * quantity * (_isLong ? 1 : -1)
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          const Icon(Icons.calculate_outlined, color: _blue, size: 21),
+          const SizedBox(width: 8),
+          const Expanded(child: Text(
+            'ماشین حساب معاملاتی',
+            style: TextStyle(color: _text, fontSize: 16, fontWeight: FontWeight.bold),
+          )),
+        ]),
+        const SizedBox(height: 12),
+        _threeColumns([
+          _metricBox('درصد لیکوئید', _metricValue(liquidationDistance, suffix: '%')),
+          _metricBox('فاصله تا حد ضرر', _metricValue(stopDistance, suffix: '%')),
+          _metricBox('فاصله تا حد سود', _metricValue(targetDistance, suffix: '%')),
+        ]),
+        const SizedBox(height: 5),
+        _threeColumns([
+          _metricBox('قیمت لیکوئید', _metricValue(liquidation, decimals: _priceDecimals)),
+          _metricBox('ضرر معامله', _metricValue(loss, suffix: ' USD'), valueColor: _red),
+          _metricBox('سود معامله', _metricValue(profit, suffix: ' USD'), valueColor: _green),
+        ]),
+        const SizedBox(height: 5),
+        _threeColumns([
+          _metricBox('حجم پوزیشن', _metricValue(
+            margin != null && leverage != null ? margin * leverage : null,
+          )),
+          _metricBox('ریسک / ریوارد', _metricValue(rr, decimals: 4)),
+          _metricBox('PNL لحظه‌ای', _metricValue(livePnl, suffix: ' USD'),
+            valueColor: livePnl == null ? _secondaryText : (livePnl >= 0 ? _green : _red)),
+        ]),
+      ],
+    );
+  }
+
+  Widget _buildDollarRateAndFeeSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _compactField(_dollarRate, 'قیمت هر دلار به تومان (USD / Toman)', suffix: 'تومان'),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: _compactStepButton(label: '+5', onPressed: () => _changeDollarRate(5))),
+          const SizedBox(width: 4),
+          Expanded(child: _compactStepButton(label: '+10', onPressed: () => _changeDollarRate(10))),
+          const SizedBox(width: 8),
+          Expanded(child: _compactStepButton(label: '+5', onPressed: () => _changeDollarRate(5))),
+          const SizedBox(width: 4),
+          Expanded(child: _compactStepButton(label: '+10', onPressed: () => _changeDollarRate(10))),
+        ]),
+        const SizedBox(height: 5),
+        Row(children: [
+          Expanded(child: _compactStepButton(label: 'RES', onPressed: () => _dollarRate.text = '0')),
+          const SizedBox(width: 4),
+          const Expanded(child: SizedBox()),
+          const SizedBox(width: 8),
+          Expanded(child: _compactStepButton(label: 'RES', onPressed: () => _dollarRate.text = '0')),
+          const SizedBox(width: 4),
+          Expanded(child: Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(width: 105, child: _compactField(_fee, 'کارمزد', suffix: '%')),
+          )),
+        ]),
+      ],
+    );
+  }
+
+  Widget _buildPricePositionSection() {
+    final stop = _value(_stop);
+    final entry = _value(_entry);
+    final target = _value(_target);
+    final current = _livePrice;
+
+    if (stop == null || entry == null || target == null ||
+        stop <= 0 || entry <= 0 || target <= 0) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('موقعیت قیمت (Price Position)',
+            style: TextStyle(color: _text, fontSize: 15, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          Container(height: 12, decoration: BoxDecoration(
+            color: _boxBackground, borderRadius: BorderRadius.circular(12))),
+          const SizedBox(height: 6),
+          const Text('برای نمایش موقعیت قیمت، ورود، حد ضرر و حد سود را وارد کن.',
+            style: TextStyle(color: _secondaryText, fontSize: 10)),
+        ],
+      );
+    }
+
+    final low = math.min(stop, math.min(entry, target));
+    final high = math.max(stop, math.max(entry, target));
+    final span = high - low;
+    final currentPosition = current == null || span <= 0
+        ? null
+        : ((current - low) / span).clamp(0.0, 1.0).toDouble();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('موقعیت قیمت (Price Position)',
+          style: TextStyle(color: _text, fontSize: 15, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: Text(
+            _isLong ? 'حد ضرر (Stop Loss)' : 'حد سود (Take Profit)',
+            style: const TextStyle(color: _red, fontSize: 11, fontWeight: FontWeight.bold))),
+          Expanded(child: const Text('ورود (Entry)', textAlign: TextAlign.center,
+            style: TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold))),
+          Expanded(child: Text(
+            _isLong ? 'حد سود (Take Profit)' : 'حد ضرر (Stop Loss)',
+            textAlign: TextAlign.end,
+            style: const TextStyle(color: _orange, fontSize: 11, fontWeight: FontWeight.bold))),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(height: 22, child: LayoutBuilder(builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned(left: 0, right: 0, top: 5, child: Container(
+              height: 12,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(
+                  colors: _isLong
+                      ? const [_red, _blue, _orange]
+                      : const [_orange, _blue, _red],
+                ),
+              ),
+            )),
+            if (currentPosition != null)
+              Positioned(
+                left: (currentPosition * width - 1.5).clamp(0.0, width - 3),
+                top: 0,
+                child: Container(width: 3, height: 22,
+                  decoration: BoxDecoration(color: Colors.white,
+                    borderRadius: BorderRadius.circular(2),
+                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 3)])),
+              ),
+          ]);
+        })),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(_format(low), style: const TextStyle(color: _secondaryText, fontSize: 10)),
+          Text('قیمت فعلی: ' + (current == null ? '—' : _format(current)),
+            style: const TextStyle(color: _text, fontSize: 11, fontWeight: FontWeight.w600)),
+          Text(_format(high), style: const TextStyle(color: _secondaryText, fontSize: 10)),
+        ]),
+      ],
+    );
   }
 
   void _autoCalculateTarget() {
@@ -364,199 +583,374 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
     }
   }
 
-  Widget _sectionCard({
-    required String title,
-    required IconData icon,
-    required List<Widget> children,
-  }) => Card(
-    color: _mainFrame,
-    surfaceTintColor: Colors.transparent,
-    elevation: 0,
-    margin: const EdgeInsets.only(bottom: 12),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: const BorderSide(color: _border),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            Icon(icon, color: _blue, size: 20),
-            const SizedBox(width: 8),
-            Text(title, style: const TextStyle(
-              color: _text, fontSize: 14, fontWeight: FontWeight.w700,
-            )),
-          ]),
-          const SizedBox(height: 12),
-          ...children,
-        ],
-      ),
-    ),
+
+  InputDecoration _compactDecoration(String label, {String? suffix}) => InputDecoration(
+    labelText: label, suffixText: suffix, filled: true, fillColor: _boxBackground,
+    labelStyle: const TextStyle(color: _secondaryText, fontSize: 11),
+    floatingLabelStyle: const TextStyle(color: _secondaryText, fontSize: 10),
+    suffixStyle: const TextStyle(color: _secondaryText, fontSize: 11),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+    border: InputBorder.none, enabledBorder: InputBorder.none,
+    focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: _blue, width: 2)),
   );
 
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    String? suffix,
-    bool numeric = true,
-    bool readOnly = false,
-    VoidCallback? onTap,
+  Widget _compactField(TextEditingController controller, String label, {
+    String? suffix, bool numeric = true, bool readOnly = false,
   }) => TextField(
-    controller: controller,
-    readOnly: readOnly,
-    onTap: onTap,
-    keyboardType: numeric
-        ? const TextInputType.numberWithOptions(decimal: true)
-        : TextInputType.text,
-    textDirection: TextDirection.ltr,
-    textAlign: TextAlign.left,
+    controller: controller, readOnly: readOnly,
+    keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+    textCapitalization: numeric ? TextCapitalization.none : TextCapitalization.characters,
+    textDirection: TextDirection.ltr, textAlign: TextAlign.left,
     style: const TextStyle(color: _text, fontSize: 13),
-    decoration: InputDecoration(
-      labelText: label,
-      suffixText: suffix,
-      filled: true,
-      fillColor: _boxBackground,
-      labelStyle: const TextStyle(color: _secondaryText, fontSize: 12),
-      suffixStyle: const TextStyle(color: _secondaryText, fontSize: 11),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(9),
-        borderSide: const BorderSide(color: _border),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(9),
-        borderSide: const BorderSide(color: _blue, width: 1.5),
-      ),
+    decoration: _compactDecoration(label, suffix: suffix),
+  );
+
+  Widget _symbolAutocomplete() => RawAutocomplete<String>(
+    textEditingController: _symbol, focusNode: _symbolFocusNode,
+    displayStringForOption: (option) => option,
+    optionsBuilder: (value) {
+      final query = value.text.trim().toUpperCase();
+      if (query.isEmpty) return _assetOptions.take(30);
+      return _assetOptions.where((s) => s.contains(query)).take(50);
+    },
+    onSelected: _selectAsset,
+    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) => TextField(
+      controller: controller, focusNode: focusNode, keyboardType: TextInputType.text,
+      textCapitalization: TextCapitalization.characters, textInputAction: TextInputAction.search,
+      textDirection: TextDirection.ltr, style: const TextStyle(color: _text, fontSize: 12),
+      decoration: _compactDecoration(_loadingAssets ? 'در حال بارگذاری دارایی‌ها...' : 'دارایی')
+          .copyWith(hintText: 'جست‌وجوی نماد'),
+      onSubmitted: (_) => onFieldSubmitted(),
     ),
-  );
-
-  Widget _twoFields(Widget first, Widget second) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(child: first),
-      const SizedBox(width: 8),
-      Expanded(child: second),
-    ],
-  );
-
-  Widget _stepperField(
-    String label,
-    TextEditingController controller, {
-    required String suffix,
-    required VoidCallback decrease,
-    required VoidCallback increase,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(label, style: const TextStyle(color: _secondaryText, fontSize: 11)),
-      const SizedBox(height: 5),
-      Row(children: [
-        _stepButton(Icons.remove, decrease),
-        const SizedBox(width: 5),
-        Expanded(child: _field(controller, label, suffix: suffix)),
-        const SizedBox(width: 5),
-        _stepButton(Icons.add, increase),
-      ]),
-    ],
-  );
-
-  Widget _stepButton(IconData icon, VoidCallback onPressed) => SizedBox(
-    width: 32,
-    height: 44,
-    child: IconButton(
-      onPressed: onPressed,
-      padding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      icon: Icon(icon, color: _blue, size: 18),
-      style: IconButton.styleFrom(
-        backgroundColor: _boxBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: _border),
-        ),
-      ),
-    ),
-  );
-
-  Widget _directionSelector() => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(
-      color: _boxBackground,
-      borderRadius: BorderRadius.circular(9),
-      border: Border.all(color: _border),
-    ),
-    child: Row(children: [
-      Expanded(child: _directionButton('لانگ / Long', _isLong, _green, () => _setDirection(true))),
-      const SizedBox(width: 5),
-      Expanded(child: _directionButton('شورت / Short', !_isLong, _red, () => _setDirection(false))),
-    ]),
-  );
-
-  Widget _directionButton(String label, bool selected, Color color, VoidCallback onTap) =>
-      Material(
-        color: selected ? color.withValues(alpha: 0.15) : Colors.transparent,
-        borderRadius: BorderRadius.circular(7),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(7),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Center(child: Text(label, style: TextStyle(
-              color: selected ? color : _secondaryText,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ))),
+    optionsViewBuilder: (context, onSelected, options) => Align(
+      alignment: Alignment.topLeft,
+      child: Material(
+        elevation: 6, color: _mainFrame, borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220, minWidth: 150, maxWidth: 240),
+          child: ListView.builder(
+            padding: EdgeInsets.zero, shrinkWrap: true, itemCount: options.length,
+            itemBuilder: (context, index) {
+              final option = options.elementAt(index);
+              return ListTile(
+                dense: true, visualDensity: VisualDensity.compact,
+                title: Text(option, style: const TextStyle(color: _text, fontSize: 12)),
+                onTap: () => onSelected(option),
+              );
+            },
           ),
         ),
-      );
-
-  Widget _metric(String title, double value, {
-    String suffix = 'USDT',
-    Color? valueColor,
-  }) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-    decoration: BoxDecoration(
-      color: _boxBackground,
-      borderRadius: BorderRadius.circular(9),
-      border: Border.all(color: _border),
+      ),
     ),
+  );
+
+  Widget _compactStepButton({required String label, required VoidCallback onPressed}) => OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 31), maximumSize: const Size.fromHeight(31),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap, visualDensity: VisualDensity.compact,
+      foregroundColor: _text, side: const BorderSide(color: _border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+    ),
+    child: Text(label, style: const TextStyle(fontSize: 11)),
+  );
+
+  Widget _buildSection({required String title, required IconData icon, required List<Widget> children}) {
+    final hasTitle = title.trim().isNotEmpty;
+    return Padding(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (hasTitle) ...[
+          Row(children: [
+            Icon(icon, size: 21, color: _blue), const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(
+              color: _text, fontSize: 16, fontWeight: FontWeight.bold,
+            ))),
+          ]),
+          const SizedBox(height: 14),
+        ],
+        ...children,
+      ]),
+    );
+  }
+
+  Widget _directionSelector() => SizedBox(
+    height: 34, width: double.infinity,
+    child: SegmentedButton<bool>(
+      segments: const [
+        ButtonSegment<bool>(value: true, label: Text('لانگ', style: TextStyle(fontSize: 10))),
+        ButtonSegment<bool>(value: false, label: Text('شورت', style: TextStyle(fontSize: 10))),
+      ],
+      selected: {_isLong}, onSelectionChanged: (v) => _setDirection(v.first),
+      showSelectedIcon: false,
+      style: SegmentedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap, visualDensity: VisualDensity.compact,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      ),
+    ),
+  );
+
+  Widget _threeColumns(List<Widget> boxes) => Directionality(
+    textDirection: TextDirection.ltr,
     child: Row(children: [
-      Expanded(child: Text(title, style: const TextStyle(color: _secondaryText, fontSize: 12))),
-      const SizedBox(width: 8),
-      Flexible(child: Text(
-        '${_format(value)} $suffix',
-        textAlign: TextAlign.end,
-        style: TextStyle(color: valueColor ?? _text, fontSize: 13, fontWeight: FontWeight.w700),
-      )),
+      for (var i = 0; i < boxes.length; i++) ...[
+        if (i > 0) const SizedBox(width: 5), Expanded(child: boxes[i]),
+      ],
     ]),
   );
+
+  Widget _metricBox(String title, String value, {Color? valueColor, String? secondary}) => Container(
+    constraints: const BoxConstraints(minHeight: 62),
+    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+    decoration: BoxDecoration(color: _boxBackground, borderRadius: BorderRadius.circular(8)),
+    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Text(title, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 9, color: _secondaryText)),
+      const SizedBox(height: 5),
+      Text(value, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: valueColor ?? _text)),
+      if (secondary != null) ...[
+        const SizedBox(height: 3),
+        Text(secondary, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: _secondaryText)),
+      ],
+    ]),
+  );
+
+  Widget _buildPriceSection() => _buildSection(
+    title: '', icon: Icons.show_chart,
+    children: [
+      const Divider(height: 1, thickness: 1, color: _border),
+      const SizedBox(height: 12),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Column(children: [
+          _compactField(_stop, 'حد ضرر'),
+          const SizedBox(height: 5),
+          Row(children: [
+            Expanded(child: _compactStepButton(
+              label: '−\${_format(_stopTargetStepPercent, decimals: 1)}%',
+              onPressed: () => _changePrice(_stop, -1))),
+            const SizedBox(width: 3),
+            Expanded(child: _compactStepButton(
+              label: '+\${_format(_stopTargetStepPercent, decimals: 1)}%',
+              onPressed: () => _changePrice(_stop, 1))),
+          ]),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, height: 32, child: SegmentedButton<double>(
+            segments: const [
+              ButtonSegment<double>(value: 0.1, label: Text('0.1%', style: TextStyle(fontSize: 9))),
+              ButtonSegment<double>(value: 0.5, label: Text('0.5%', style: TextStyle(fontSize: 9))),
+            ],
+            selected: {_stopTargetStepPercent},
+            onSelectionChanged: (v) => setState(() => _stopTargetStepPercent = v.first),
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 2), minimumSize: const Size(0, 30),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap, visualDensity: VisualDensity.compact,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+            ),
+          )),
+        ])),
+        const SizedBox(width: 5),
+        Expanded(child: Column(children: [
+          _compactField(_entry, 'قیمت ورود'),
+          const SizedBox(height: 8),
+          _symbolAutocomplete(),
+        ])),
+        const SizedBox(width: 5),
+        Expanded(child: Column(children: [
+          _compactField(_target, 'حد سود'),
+          const SizedBox(height: 5),
+          Row(children: [
+            Expanded(child: _compactStepButton(
+              label: '−\${_format(_stopTargetStepPercent, decimals: 1)}%',
+              onPressed: () => _changePrice(_target, -1))),
+            const SizedBox(width: 3),
+            Expanded(child: _compactStepButton(
+              label: '+\${_format(_stopTargetStepPercent, decimals: 1)}%',
+              onPressed: () => _changePrice(_target, 1))),
+          ]),
+          const SizedBox(height: 8),
+          _directionSelector(),
+        ])),
+      ]),
+      const SizedBox(height: 10),
+      _livePricePanel(),
+      if (_marketError != null && !_market.isLive) ...[
+        const SizedBox(height: 6),
+        Text('وضعیت اتصال: $_marketError', style: const TextStyle(color: _orange, fontSize: 11)),
+      ],
+    ],
+  );
+
+  Widget _buildCapitalSection() => _buildSection(
+    title: '', icon: Icons.account_balance_wallet_outlined,
+    children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _compactField(_margin, 'مارجین', suffix: 'USDT')),
+        const SizedBox(width: 5),
+        Expanded(child: _compactField(_volumeDisplay, 'حجم', suffix: 'USDT', readOnly: true)),
+        const SizedBox(width: 5),
+        Expanded(child: _compactField(_leverage, 'اهرم', suffix: 'x')),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: _compactStepButton(label: '+5', onPressed: () => _changeMargin(5))),
+        const SizedBox(width: 4),
+        Expanded(child: _compactStepButton(label: '+10', onPressed: () => _changeMargin(10))),
+        const SizedBox(width: 6),
+        const Expanded(child: SizedBox()),
+        const SizedBox(width: 4),
+        const Expanded(child: SizedBox()),
+        const SizedBox(width: 6),
+        Expanded(child: _compactStepButton(label: '+5', onPressed: () => _changeLeverage(5))),
+        const SizedBox(width: 4),
+        Expanded(child: _compactStepButton(label: '+10', onPressed: () => _changeLeverage(10))),
+      ]),
+      const SizedBox(height: 5),
+      Row(children: [
+        Expanded(child: _compactStepButton(label: '+100', onPressed: () => _changeMargin(100))),
+        const SizedBox(width: 4),
+        Expanded(child: _compactStepButton(label: 'RES', onPressed: () => _changeMargin(-(_value(_margin) ?? 0)))),
+        const SizedBox(width: 6),
+        const Expanded(child: SizedBox()),
+        const SizedBox(width: 4),
+        const Expanded(child: SizedBox()),
+        const SizedBox(width: 6),
+        Expanded(child: _compactStepButton(label: 'RES', onPressed: () => _changeLeverage(1 - (_value(_leverage) ?? 1)))),
+        const SizedBox(width: 4),
+        const Expanded(child: SizedBox()),
+      ]),
+      const SizedBox(height: 8),
+    ],
+  );
+
+  Widget _buildRiskSection() => _buildSection(
+    title: 'مدیریت ریسک و هزینه‌ها', icon: Icons.shield_outlined,
+    children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _compactField(_fee, 'کارمزد هر سمت', suffix: '%')),
+        const SizedBox(width: 5),
+        Expanded(child: _compactField(_maintenanceRatio, 'مارجین نگهداری', suffix: '%')),
+      ]),
+      const SizedBox(height: 8),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _compactField(_budgetCost, 'هزینه بودجه', suffix: 'USDT')),
+        const SizedBox(width: 5),
+        Expanded(child: _compactField(_dollarRate, 'نرخ دلار')),
+      ]),
+      const SizedBox(height: 8),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _compactField(_riskReward, 'نسبت ریسک به ریوارد', suffix: 'R')),
+        const SizedBox(width: 5),
+        Expanded(child: SizedBox(height: 40, child: OutlinedButton.icon(
+          onPressed: _autoCalculateTarget,
+          icon: const Icon(Icons.auto_fix_high, size: 15),
+          label: const Text('محاسبه خودکار تارگت', style: TextStyle(fontSize: 10)),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap, visualDensity: VisualDensity.compact,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+          ),
+        ))),
+      ]),
+      const SizedBox(height: 6),
+      Row(children: [
+        const Text('دقت اعشار قیمت', style: TextStyle(color: _secondaryText, fontSize: 11)),
+        const Spacer(),
+        DropdownButton<int>(
+          value: _priceDecimals, dropdownColor: _boxBackground,
+          style: const TextStyle(color: _text, fontSize: 12),
+          items: List.generate(9, (i) => DropdownMenuItem(value: i, child: Text('$i رقم'))),
+          onChanged: (v) { if (v != null) setState(() => _priceDecimals = v); },
+        ),
+      ]),
+      const SizedBox(height: 4),
+      const Text('حالت مارجین', style: TextStyle(color: _secondaryText, fontSize: 11)),
+      const SizedBox(height: 6),
+      SegmentedButton<String>(
+        segments: const [
+          ButtonSegment<String>(value: 'isolated', label: Text('ایزوله')),
+          ButtonSegment<String>(value: 'cross', label: Text('کراس')),
+        ],
+        selected: {_marginMode}, showSelectedIcon: false,
+        onSelectionChanged: (v) => setState(() => _marginMode = v.first),
+        style: SegmentedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap, visualDensity: VisualDensity.compact,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        ),
+      ),
+      const SizedBox(height: 8),
+      _compactField(_liquidation, 'قیمت لیکوئید محاسباتی', readOnly: true),
+    ],
+  );
+
+  Widget _buildResultSection() {
+    final r = _result!;
+    final symbol = _symbol.text.trim().toUpperCase();
+    return _buildSection(
+      title: 'خلاصه معامله • $symbol', icon: Icons.analytics_outlined,
+      children: [
+        _threeColumns([
+          _metricBox('ارزش اسمی پوزیشن', _format(r.positionValue, decimals: 2)),
+          _metricBox('حجم دارایی', _format(r.quantity, decimals: 6), secondary: symbol),
+          _metricBox('مارجین موردنیاز', _format(r.requiredMargin, decimals: 2)),
+        ]),
+        const SizedBox(height: 5),
+        _threeColumns([
+          _metricBox('کارمزد رفت‌وبرگشت', _format(r.roundTripFee, decimals: 4)),
+          _metricBox('ریسک تا حد ضرر', _format(r.riskAmount, decimals: 2), valueColor: _red),
+          _metricBox('پاداش تا حد سود', _format(r.rewardAmount, decimals: 2), valueColor: _green),
+        ]),
+        const SizedBox(height: 5),
+        _threeColumns([
+          _metricBox('نسبت ریسک به ریوارد', _format(r.riskRewardRatio, decimals: 2), secondary: 'R', valueColor: _orange),
+          _metricBox('مارجین نگهداری', _format(r.maintenanceMargin, decimals: 2)),
+          _metricBox('بودجه با هزینه‌ها', _format(r.budgetCost, decimals: 2)),
+        ]),
+        const SizedBox(height: 5),
+        _threeColumns([
+          _metricBox('قیمت لیکوئید محاسباتی', _format(r.liquidationPrice), secondary: symbol),
+          const SizedBox.shrink(), const SizedBox.shrink(),
+        ]),
+        const SizedBox(height: 10),
+        const Text(
+          'این محاسبه تخمینی است. قیمت لیکوئید واقعی به سطح مارجین، ریسک‌لیمیت، کارمزد، فاندینگ و قواعد قرارداد صرافی وابسته است.',
+          style: TextStyle(color: _secondaryText, fontSize: 11, height: 1.5),
+        ),
+      ],
+    );
+  }
 
   Widget _livePricePanel() => AnimatedBuilder(
     animation: _market,
     builder: (context, _) {
-      final ticker = _ticker;
-      final price = ticker?.lastPrice;
+      final price = _ticker?.lastPrice;
       return Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: _boxBackground,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: _border),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(color: _boxBackground, borderRadius: BorderRadius.circular(8)),
         child: Row(children: [
-          Icon(Icons.wifi_tethering, color: _market.isLive ? _green : _orange, size: 18),
-          const SizedBox(width: 8),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('قیمت لحظه‌ای LBank', style: TextStyle(color: _secondaryText, fontSize: 11)),
-              Text(price == null ? 'در انتظار دریافت قیمت' : _format(price, decimals: _priceDecimals),
-                style: const TextStyle(color: _text, fontWeight: FontWeight.bold, fontSize: 15)),
-            ],
-          )),
-          TextButton(onPressed: price == null ? null : _useLivePrice, child: const Text('اعمال قیمت')),
+          Icon(Icons.wifi_tethering, color: _market.isLive ? _green : _orange, size: 17),
+          const SizedBox(width: 6),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('قیمت لحظه‌ای LBank', style: TextStyle(color: _secondaryText, fontSize: 10)),
+            Text(
+              price == null ? 'در انتظار دریافت قیمت' : _format(price, decimals: _priceDecimals),
+              style: const TextStyle(color: _text, fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+          ])),
+          TextButton(
+            onPressed: price == null ? null : _useLivePrice,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(0, 30), tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('اعمال قیمت', style: TextStyle(fontSize: 11)),
+          ),
         ]),
       );
     },
@@ -587,191 +981,77 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
-        children: [
-          _sectionCard(
-            title: 'مشخصات معامله',
-            icon: Icons.candlestick_chart_rounded,
-            children: [
-              _field(_symbol, 'نماد معاملاتی', numeric: false),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: _assetOptions.contains(_symbol.text.trim().toUpperCase())
-                    ? _symbol.text.trim().toUpperCase() : null,
-                isExpanded: true,
-                dropdownColor: _boxBackground,
-                style: const TextStyle(color: _text, fontSize: 13),
-                decoration: InputDecoration(
-                  labelText: _loadingAssets ? 'در حال بارگذاری دارایی‌ها...' : 'انتخاب دارایی',
-                  filled: true,
-                  fillColor: _boxBackground,
-                  labelStyle: const TextStyle(color: _secondaryText, fontSize: 12),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: const BorderSide(color: _border)),
-                ),
-                items: _assetOptions.map((symbol) => DropdownMenuItem(
-                  value: symbol, child: Text(symbol, overflow: TextOverflow.ellipsis),
-                )).toList(),
-                onChanged: _selectAsset,
-              ),
-              const SizedBox(height: 10),
-              _directionSelector(),
-              const SizedBox(height: 10),
-              _livePricePanel(),
-              if (_marketError != null && !_market.isLive) ...[
-                const SizedBox(height: 6),
-                Text('وضعیت اتصال: $_marketError', style: const TextStyle(color: _orange, fontSize: 11)),
-              ],
-            ],
-          ),
-          _sectionCard(
-            title: 'پارامترهای پوزیشن',
-            icon: Icons.tune_rounded,
-            children: [
-              _twoFields(
-                _stepperField('مارجین', _margin, suffix: 'USDT',
-                  decrease: () => _changeMargin(-10), increase: () => _changeMargin(10)),
-                _stepperField('اهرم', _leverage, suffix: 'X',
-                  decrease: () => _changeLeverage(-1), increase: () => _changeLeverage(1)),
-              ),
-              const SizedBox(height: 10),
-              _twoFields(
-                _field(_entry, 'قیمت ورود'),
-                _field(_liquidation, 'قیمت لیکوئید', readOnly: true),
-              ),
-              const SizedBox(height: 10),
-              Row(children: [
-                const Text('دقت اعشار قیمت', style: TextStyle(color: _secondaryText, fontSize: 12)),
-                const Spacer(),
-                DropdownButton<int>(
-                  value: _priceDecimals,
-                  dropdownColor: _boxBackground,
-                  style: const TextStyle(color: _text),
-                  items: List.generate(9, (index) => DropdownMenuItem(value: index, child: Text('$index رقم'))),
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _priceDecimals = value);
-                  },
-                ),
-              ]),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'isolated', label: Text('ایزوله')),
-                  ButtonSegment(value: 'cross', label: Text('کراس')),
-                ],
-                selected: {_marginMode},
-                showSelectedIcon: false,
-                onSelectionChanged: (value) => setState(() => _marginMode = value.first),
-              ),
-            ],
-          ),
-          _sectionCard(
-            title: 'مدیریت ریسک و کارمزد',
-            icon: Icons.shield_outlined,
-            children: [
-              _twoFields(_field(_stop, 'حد ضرر (SL)'), _field(_target, 'حد سود (TP)')),
-              const SizedBox(height: 10),
-              _twoFields(_field(_fee, 'کارمزد هر سمت', suffix: '%'),
-                _field(_maintenanceRatio, 'مارجین نگهداری', suffix: '%')),
-              const SizedBox(height: 10),
-              _twoFields(_field(_budgetCost, 'هزینه بودجه', suffix: 'USDT'),
-                _field(_dollarRate, 'نرخ دلار', suffix: '')),
-              const SizedBox(height: 10),
-              Row(children: [
-                Expanded(child: _field(_riskReward, 'نسبت ریسک به ریوارد', suffix: 'R')),
-                const SizedBox(width: 8),
-                Expanded(child: SizedBox(
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: _autoCalculateTarget,
-                    icon: const Icon(Icons.auto_fix_high, size: 17),
-                    label: const Text('محاسبه خودکار تارگت', style: TextStyle(fontSize: 11)),
-                  ),
-                )),
-              ]),
-            ],
-          ),
-          SizedBox(
-            height: 46,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: _blue,
-                foregroundColor: _text,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-              ),
-              onPressed: _calculate,
-              icon: const Icon(Icons.calculate_outlined),
-              label: const Text('محاسبه', style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: _red.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: _red.withValues(alpha: 0.6)),
-              ),
-              child: Text(_error!, style: const TextStyle(color: _text, height: 1.5, fontSize: 12)),
-            ),
-          ],
-          if (_result != null) ...[
-            const SizedBox(height: 14),
-            _sectionCard(
-              title: 'خلاصه معامله • ${_symbol.text.trim().toUpperCase()}',
-              icon: Icons.analytics_outlined,
-              children: [
-                _metric('ارزش اسمی پوزیشن', _result!.positionValue),
-                const SizedBox(height: 7),
-                _metric('حجم دارایی', _result!.quantity, suffix: _symbol.text.trim().toUpperCase()),
-                const SizedBox(height: 7),
-                _metric('مارجین موردنیاز', _result!.requiredMargin),
-                const SizedBox(height: 7),
-                _metric('کارمزد رفت‌وبرگشت', _result!.roundTripFee),
-                const SizedBox(height: 7),
-                _metric('ریسک تا حد ضرر', _result!.riskAmount, valueColor: _red),
-                const SizedBox(height: 7),
-                _metric('پاداش تا حد سود', _result!.rewardAmount, valueColor: _green),
-                const SizedBox(height: 7),
-                _metric('نسبت ریسک به ریوارد', _result!.riskRewardRatio, suffix: 'R', valueColor: _orange),
-                const SizedBox(height: 7),
-                _metric('مارجین نگهداری', _result!.maintenanceMargin),
-                const SizedBox(height: 7),
-                _metric('بودجه موردنیاز با هزینه‌ها', _result!.budgetCost),
-                const SizedBox(height: 7),
-                _metric('قیمت لیکوئید محاسباتی', _result!.liquidationPrice, suffix: _symbol.text.trim().toUpperCase()),
-                const SizedBox(height: 10),
-                const Text(
-                  'این محاسبه تخمینی است. قیمت لیکوئید واقعی به سطح مارجین، ریسک‌لیمیت، کارمزد، فاندینگ و قواعد قرارداد صرافی وابسته است.',
-                  style: TextStyle(color: _secondaryText, fontSize: 11, height: 1.5),
-                ),
-              ],
-            ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
+          children: [
+            _buildQuickSummarySection(),
+            const Divider(height: 22, thickness: 1, color: _border),
+            _buildPriceSection(),
+            const Divider(height: 18, thickness: 1, color: _border),
+            _buildCapitalSection(),
+            const SizedBox(height: 8),
+            _buildDollarRateAndFeeSection(),
+            const SizedBox(height: 18),
+            _buildPricePositionSection(),
+            const Divider(height: 20, thickness: 1, color: _border),
+            _buildRiskSection(),
+            const SizedBox(height: 12),
             SizedBox(
-              height: 48,
+              height: 46,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: _green,
-                  foregroundColor: Colors.black,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  backgroundColor: _blue,
+                  foregroundColor: _text,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                 ),
-                onPressed: _isSaving ? null : _saveTrade,
-                icon: _isSaving
-                    ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.save_alt),
-                label: Text(_isSaving ? 'در حال ثبت...' : 'ثبت معامله در معاملات باز',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                onPressed: _calculate,
+                icon: const Icon(Icons.calculate_outlined),
+                label: const Text('محاسبه', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: _red.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _red.withValues(alpha: 0.6)),
+                ),
+                child: Text(_error!,
+                  style: const TextStyle(color: _text, height: 1.5, fontSize: 12)),
+              ),
+            ],
+            if (_result != null) ...[
+              const SizedBox(height: 14),
+              _buildResultSection(),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 48,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _green,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                  ),
+                  onPressed: _isSaving ? null : _saveTrade,
+                  icon: _isSaving
+                      ? const SizedBox(width: 17, height: 17,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.save_alt),
+                  label: Text(_isSaving ? 'در حال ثبت...' : 'ثبت معامله در معاملات باز',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            const Text(
+              'محاسبات بر اساس قیمت‌های واردشده و کارمزد یکسان برای ورود و خروج انجام می‌شود؛ اسلیپیج و فاندینگ در محاسبه لحاظ نشده‌اند.',
+              style: TextStyle(color: _secondaryText, fontSize: 11, height: 1.5),
+            ),
           ],
-          const SizedBox(height: 12),
-          const Text(
-            'محاسبات بر اساس قیمت‌های واردشده و کارمزد یکسان برای ورود و خروج انجام می‌شود؛ اسلیپیج و فاندینگ در محاسبه لحاظ نشده‌اند.',
-            style: TextStyle(color: _secondaryText, fontSize: 11, height: 1.5),
-          ),
-        ],
+        ),
       ),
     ),
   );
