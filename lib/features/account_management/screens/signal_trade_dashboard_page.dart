@@ -4,6 +4,7 @@ import 'account_overview_card.dart';
 import 'markets_management_page.dart';
 import 'settings_page.dart';
 import '../../../features/trade_management/screens/trade_management_page.dart';
+import '../../../features/trading_calculator/screens/trading_calculator_page.dart';
 import '../../technical_chart/screens/technical_chart_page.dart';
 import '../../lbankchartfutures/screens/lbank_chart_futures_page.dart';
 
@@ -31,6 +32,8 @@ class SignalTradeDashboardPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         const AccountOverviewCard(),
+        _dashboardCard(context, icon: Icons.calculate_outlined,
+          title: 'ماشین حساب معاملاتی', page: const TradingCalculatorPage()),
         _dashboardCard(context, icon: Icons.candlestick_chart_outlined,
           title: 'چارت LBank', page: const LBankChartFuturesPage()),
         _dashboardCard(context, icon: Icons.account_balance_wallet_outlined,
