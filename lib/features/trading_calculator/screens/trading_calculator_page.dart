@@ -201,14 +201,18 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
   }
 
 
+
   void _changeDollarRate(double delta) {
     final current = _value(_dollarRate) ?? 0;
-    _dollarRate.text = _format((current + delta).clamp(0, double.infinity).toDouble(), decimals: 0);
+    _dollarRate.text = _format(
+      (current + delta).clamp(0, double.infinity).toDouble(),
+      decimals: 0,
+    );
   }
 
   String _metricValue(double? value, {int decimals = 2, String suffix = ''}) {
     if (value == null || !value.isFinite) return '—';
-    return '${_format(value, decimals: decimals)}$suffix';
+    return _format(value, decimals: decimals) + suffix;
   }
 
   Widget _buildQuickSummarySection() {
@@ -219,22 +223,28 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
     final leverage = _value(_leverage);
     final live = _livePrice;
     final quantity = entry != null && entry > 0 && margin != null && leverage != null
-        ? margin * leverage / entry : null;
+        ? margin * leverage / entry
+        : null;
     final liquidation = _value(_liquidation);
     final stopDistance = entry != null && entry > 0 && stop != null
-        ? (entry - stop).abs() / entry * 100 : null;
+        ? (entry - stop).abs() / entry * 100
+        : null;
     final targetDistance = entry != null && entry > 0 && target != null
-        ? (target - entry).abs() / entry * 100 : null;
+        ? (target - entry).abs() / entry * 100
+        : null;
     final liquidationDistance = entry != null && entry > 0 && liquidation != null
-        ? (entry - liquidation).abs() / entry * 100 : null;
+        ? (entry - liquidation).abs() / entry * 100
+        : null;
     final loss = quantity != null && entry != null && stop != null
-        ? (entry - stop).abs() * quantity : null;
+        ? (entry - stop).abs() * quantity
+        : null;
     final profit = quantity != null && entry != null && target != null
-        ? (target - entry).abs() * quantity : null;
+        ? (target - entry).abs() * quantity
+        : null;
     final rr = loss != null && loss > 0 && profit != null ? profit / loss : null;
-    // PNL is shown only when an actual live market price is available.
     final livePnl = live != null && live > 0 && entry != null && entry > 0 && quantity != null
-        ? (live - entry) * quantity * (_isLong ? 1 : -1) : null;
+        ? (live - entry) * quantity * (_isLong ? 1 : -1)
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,8 +252,10 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
         Row(children: [
           const Icon(Icons.calculate_outlined, color: _blue, size: 21),
           const SizedBox(width: 8),
-          const Expanded(child: Text('ماشین حساب معاملاتی',
-            style: TextStyle(color: _text, fontSize: 16, fontWeight: FontWeight.bold))),
+          const Expanded(child: Text(
+            'ماشین حساب معاملاتی',
+            style: TextStyle(color: _text, fontSize: 16, fontWeight: FontWeight.bold),
+          )),
         ]),
         const SizedBox(height: 12),
         _threeColumns([
@@ -254,7 +266,138 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
         const SizedBox(height: 5),
         _threeColumns([
           _metricBox('قیمت لیکوئید', _metricValue(liquidation, decimals: _priceDecimals)),
-          _metricBox('ضرر معامله', _metricValue(loss, suffix: ' 
+          _metricBox('ضرر معامله', _metricValue(loss, suffix: ' USD'), valueColor: _red),
+          _metricBox('سود معامله', _metricValue(profit, suffix: ' USD'), valueColor: _green),
+        ]),
+        const SizedBox(height: 5),
+        _threeColumns([
+          _metricBox('حجم پوزیشن', _metricValue(
+            margin != null && leverage != null ? margin * leverage : null,
+          )),
+          _metricBox('ریسک / ریوارد', _metricValue(rr, decimals: 4)),
+          _metricBox('PNL لحظه‌ای', _metricValue(livePnl, suffix: ' USD'),
+            valueColor: livePnl == null ? _secondaryText : (livePnl >= 0 ? _green : _red)),
+        ]),
+      ],
+    );
+  }
+
+  Widget _buildDollarRateAndFeeSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _compactField(_dollarRate, 'قیمت هر دلار به تومان (USD / Toman)', suffix: 'تومان'),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: _compactStepButton(label: '+5', onPressed: () => _changeDollarRate(5))),
+          const SizedBox(width: 4),
+          Expanded(child: _compactStepButton(label: '+10', onPressed: () => _changeDollarRate(10))),
+          const SizedBox(width: 8),
+          Expanded(child: _compactStepButton(label: '+5', onPressed: () => _changeDollarRate(5))),
+          const SizedBox(width: 4),
+          Expanded(child: _compactStepButton(label: '+10', onPressed: () => _changeDollarRate(10))),
+        ]),
+        const SizedBox(height: 5),
+        Row(children: [
+          Expanded(child: _compactStepButton(label: 'RES', onPressed: () => _dollarRate.text = '0')),
+          const SizedBox(width: 4),
+          const Expanded(child: SizedBox()),
+          const SizedBox(width: 8),
+          Expanded(child: _compactStepButton(label: 'RES', onPressed: () => _dollarRate.text = '0')),
+          const SizedBox(width: 4),
+          Expanded(child: Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(width: 105, child: _compactField(_fee, 'کارمزد', suffix: '%')),
+          )),
+        ]),
+      ],
+    );
+  }
+
+  Widget _buildPricePositionSection() {
+    final stop = _value(_stop);
+    final entry = _value(_entry);
+    final target = _value(_target);
+    final current = _livePrice;
+
+    if (stop == null || entry == null || target == null ||
+        stop <= 0 || entry <= 0 || target <= 0) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('موقعیت قیمت (Price Position)',
+            style: TextStyle(color: _text, fontSize: 15, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          Container(height: 12, decoration: BoxDecoration(
+            color: _boxBackground, borderRadius: BorderRadius.circular(12))),
+          const SizedBox(height: 6),
+          const Text('برای نمایش موقعیت قیمت، ورود، حد ضرر و حد سود را وارد کن.',
+            style: TextStyle(color: _secondaryText, fontSize: 10)),
+        ],
+      );
+    }
+
+    final low = math.min(stop, math.min(entry, target));
+    final high = math.max(stop, math.max(entry, target));
+    final span = high - low;
+    final currentPosition = current == null || span <= 0
+        ? null
+        : ((current - low) / span).clamp(0.0, 1.0).toDouble();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('موقعیت قیمت (Price Position)',
+          style: TextStyle(color: _text, fontSize: 15, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: Text(
+            _isLong ? 'حد ضرر (Stop Loss)' : 'حد سود (Take Profit)',
+            style: const TextStyle(color: _red, fontSize: 11, fontWeight: FontWeight.bold))),
+          Expanded(child: const Text('ورود (Entry)', textAlign: TextAlign.center,
+            style: TextStyle(color: _blue, fontSize: 11, fontWeight: FontWeight.bold))),
+          Expanded(child: Text(
+            _isLong ? 'حد سود (Take Profit)' : 'حد ضرر (Stop Loss)',
+            textAlign: TextAlign.end,
+            style: const TextStyle(color: _orange, fontSize: 11, fontWeight: FontWeight.bold))),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(height: 22, child: LayoutBuilder(builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned(left: 0, right: 0, top: 5, child: Container(
+              height: 12,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(
+                  colors: _isLong
+                      ? const [_red, _blue, _orange]
+                      : const [_orange, _blue, _red],
+                ),
+              ),
+            )),
+            if (currentPosition != null)
+              Positioned(
+                left: (currentPosition * width - 1.5).clamp(0.0, width - 3),
+                top: 0,
+                child: Container(width: 3, height: 22,
+                  decoration: BoxDecoration(color: Colors.white,
+                    borderRadius: BorderRadius.circular(2),
+                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 3)])),
+              ),
+          ]);
+        })),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(_format(low), style: const TextStyle(color: _secondaryText, fontSize: 10)),
+          Text('قیمت فعلی: ' + (current == null ? '—' : _format(current)),
+            style: const TextStyle(color: _text, fontSize: 11, fontWeight: FontWeight.w600)),
+          Text(_format(high), style: const TextStyle(color: _secondaryText, fontSize: 10)),
+        ]),
+      ],
+    );
+  }
+
+  void _autoCalculateTarget() {
     final entry = _value(_entry);
     final stop = _value(_stop);
     final rr = _value(_riskReward);
