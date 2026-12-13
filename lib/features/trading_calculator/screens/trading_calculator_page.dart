@@ -130,7 +130,7 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
 
   void _applyLivePriceIfEntryEmpty() {
     final price = _livePrice;
-    if (price == null || price <= 0 || _entry.text.trim().isNotEmpty) return;
+    if (price == null || price <= 0 || _entry.text.trim().isNotEmpty) {\n      return;\n    }
     _entry.text = _format(price);
     _syncLiquidation();
   }
@@ -525,7 +525,7 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
       Expanded(child: Text(title, style: const TextStyle(color: _secondaryText, fontSize: 12))),
       const SizedBox(width: 8),
       Flexible(child: Text(
-        '${_format(value, decimals: decimals)} $suffix',
+        '${_format(value)} $suffix',
         textAlign: TextAlign.end,
         style: TextStyle(color: valueColor ?? _text, fontSize: 13, fontWeight: FontWeight.w700),
       )),
