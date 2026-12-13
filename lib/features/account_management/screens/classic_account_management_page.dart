@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../backup/screens/backup_page.dart';
 import 'account_management_hub_page.dart';
 import 'account_overview_card.dart';
 import 'markets_management_page.dart';
@@ -40,6 +41,8 @@ class ClassicAccountManagementPage extends StatelessWidget {
           title: 'بازارها', page: const MarketsManagementPage()),
         _actionCard(context, icon: Icons.query_stats_outlined,
           title: 'چارت تحلیل', page: const TechnicalChartPage()),
+        _actionCard(context, icon: Icons.backup_outlined,
+          title: 'پشتیبان‌گیری', page: const BackupPage()),
       ],
     ),
   );
