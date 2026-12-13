@@ -844,15 +844,6 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
           children: [
             _buildQuickSummarySection(),
             const Divider(height: 22, thickness: 1, color: _border),
-            Row(children: [
-              Expanded(child: _livePricePanel()),
-            ]),
-            if (_marketError != null && !_market.isLive) ...[
-              const SizedBox(height: 5),
-              Text('وضعیت اتصال: $_marketError',
-                style: const TextStyle(color: _orange, fontSize: 10)),
-            ],
-            const SizedBox(height: 8),
             _buildPriceSection(),
             const Divider(height: 18, thickness: 1, color: _border),
             _buildCapitalSection(),
