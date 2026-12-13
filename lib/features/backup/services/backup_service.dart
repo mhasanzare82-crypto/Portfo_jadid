@@ -53,6 +53,7 @@ class BackupService {
       if (name is! String || !known.contains(name)) throw FormatException('جدول ناشناخته در فایل پشتیبان: $name');
     }
     await db.transaction((tx) async {
+      await tx.execute('PRAGMA defer_foreign_keys = ON');
       for (final table in known.reversed) { await tx.delete(table); }
       for (final table in known) {
         for (final row in source[table] as List) {
