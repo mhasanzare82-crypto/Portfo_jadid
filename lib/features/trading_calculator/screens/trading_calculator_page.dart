@@ -514,7 +514,6 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
   Widget _metric(String title, double value, {
     String suffix = 'USDT',
     Color? valueColor,
-    int? decimals,
   }) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
     decoration: BoxDecoration(
