@@ -20,6 +20,8 @@ on:
       - technical_chart
       - feature/lbankchartfutures
       - feature/trading-calculator
+      - feature/backup
+      - integration/backup-calculator
     paths:
       - '.github/workflows/build-apk.yml'
       - 'lib/**'
