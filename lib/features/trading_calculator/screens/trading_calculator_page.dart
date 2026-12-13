@@ -167,12 +167,12 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
 
   void _changeMargin(double delta) {
     final current = _value(_margin) ?? 0;
-    _margin.text = _format((current + delta).clamp(0, double.infinity), decimals: 2);
+    _margin.text = _format((current + delta).clamp(0, double.infinity).toDouble(), decimals: 2);
   }
 
   void _changeLeverage(double delta) {
     final current = _value(_leverage) ?? 1;
-    _leverage.text = _format((current + delta).clamp(1, 125), decimals: 2);
+    _leverage.text = _format((current + delta).clamp(1, 125).toDouble(), decimals: 2);
     _syncLiquidation();
   }
 
@@ -225,10 +225,10 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
         maintenanceMarginRatio: maintenance,
         budgetCost: budget,
       );
+      _syncLiquidation();
       setState(() {
         _result = result;
         _error = null;
-        _syncLiquidation();
       });
     } on ArgumentError catch (error) {
       setState(() {
