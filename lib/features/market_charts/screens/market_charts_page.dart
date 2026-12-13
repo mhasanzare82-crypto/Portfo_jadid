@@ -65,10 +65,10 @@ class _MarketChartsPageState extends State<MarketChartsPage> {
 <!doctype html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>
-html,body,#chart{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#10151d}
+html,body,#chart{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#10151d}\n#tv-attribution{position:absolute;right:8px;bottom:5px;z-index:5;color:#94a3b8;background:rgba(16,21,29,.8);font:11px Arial;padding:3px 6px;text-decoration:none}
 </style>
 <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-</head><body><div id="chart"></div><script>
+</head><body><div id="chart"></div><a id="tv-attribution" href="https://www.tradingview.com/" target="_blank" rel="noopener">Charts by TradingView</a><script>
 (function(){
   if(!window.LightweightCharts){document.getElementById('chart').innerText='Chart library unavailable';return;}
   const el=document.getElementById('chart');
@@ -96,7 +96,7 @@ html,body,#chart{margin:0;padding:0;width:100%;height:100%;overflow:hidden;backg
     if(!Array.isArray(rows))return;
     candles.setData(rows);
     volume.setData(rows.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?'rgba(22,160,133,.48)':'rgba(224,82,96,.48)'})));
-    chart.timeScale().fitContent();
+    if(!window.hasMarketData){chart.timeScale().fitContent();window.hasMarketData=true;}
   };
   window.addEventListener('resize',()=>chart.applyOptions({width:el.clientWidth,height:el.clientHeight}));
   window.chartReady=true;
