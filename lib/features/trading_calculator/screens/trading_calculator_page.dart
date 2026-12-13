@@ -130,7 +130,9 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
 
   void _applyLivePriceIfEntryEmpty() {
     final price = _livePrice;
-    if (price == null || price <= 0 || _entry.text.trim().isNotEmpty) {\n      return;\n    }
+    if (price == null || price <= 0 || _entry.text.trim().isNotEmpty) {
+      return;
+    }
     _entry.text = _format(price);
     _syncLiquidation();
   }
@@ -401,7 +403,6 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
     bool numeric = true,
     bool readOnly = false,
     VoidCallback? onTap,
-    int? decimals,
   }) => TextField(
     controller: controller,
     readOnly: readOnly,
