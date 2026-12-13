@@ -18,7 +18,7 @@ class MarketCandleService {
     '1h':'1hour','4h':'4hour','1d':'1day','1w':'1week','1M':'1month',
   };
   static const Map<String, int> _coinbaseIntervals = {
-    '1m':60,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':21600,'1d':86400,
+    '1m':60,'5m':300,'15m':900,'1h':3600,'1d':86400,
   };
   static const Map<String, int> _krakenIntervals = {
     '1m':1,'5m':5,'15m':15,'30m':30,'1h':60,'4h':240,'1d':1440,'1w':10080,
@@ -108,7 +108,7 @@ class MarketCandleService {
 
   Future<List<MarketCandle>> _bybit(String symbol,String interval,bool futures,int limit) async {
     final data=await _get(Uri.https('api.bybit.com','/v5/market/kline',{
-      'category':futures?'linear':'spot','symbol':symbol,'interval':interval,'limit':'$limit',
+      'category':futures?'linear':'spot','symbol':symbol,'interval':({'1w':'W','1M':'M'}[interval]??interval),'limit':'$limit',
     }));
     if(data is! Map || data['retCode']!=0) throw Exception('Bybit: ${data is Map?data['retMsg']:'پاسخ نامعتبر'}');
     return _rows((data['result'] as Map?)?['list'],(r)=>MarketCandle(
