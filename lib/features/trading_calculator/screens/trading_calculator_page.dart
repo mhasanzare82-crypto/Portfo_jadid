@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../../core/market_data/market_data_service.dart';
@@ -199,7 +200,61 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
     _syncLiquidation();
   }
 
-  void _autoCalculateTarget() {
+
+  void _changeDollarRate(double delta) {
+    final current = _value(_dollarRate) ?? 0;
+    _dollarRate.text = _format((current + delta).clamp(0, double.infinity).toDouble(), decimals: 0);
+  }
+
+  String _metricValue(double? value, {int decimals = 2, String suffix = ''}) {
+    if (value == null || !value.isFinite) return '—';
+    return '${_format(value, decimals: decimals)}$suffix';
+  }
+
+  Widget _buildQuickSummarySection() {
+    final entry = _value(_entry);
+    final stop = _value(_stop);
+    final target = _value(_target);
+    final margin = _value(_margin);
+    final leverage = _value(_leverage);
+    final live = _livePrice;
+    final quantity = entry != null && entry > 0 && margin != null && leverage != null
+        ? margin * leverage / entry : null;
+    final liquidation = _value(_liquidation);
+    final stopDistance = entry != null && entry > 0 && stop != null
+        ? (entry - stop).abs() / entry * 100 : null;
+    final targetDistance = entry != null && entry > 0 && target != null
+        ? (target - entry).abs() / entry * 100 : null;
+    final liquidationDistance = entry != null && entry > 0 && liquidation != null
+        ? (entry - liquidation).abs() / entry * 100 : null;
+    final loss = quantity != null && entry != null && stop != null
+        ? (entry - stop).abs() * quantity : null;
+    final profit = quantity != null && entry != null && target != null
+        ? (target - entry).abs() * quantity : null;
+    final rr = loss != null && loss > 0 && profit != null ? profit / loss : null;
+    // PNL is shown only when an actual live market price is available.
+    final livePnl = live != null && live > 0 && entry != null && entry > 0 && quantity != null
+        ? (live - entry) * quantity * (_isLong ? 1 : -1) : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          const Icon(Icons.calculate_outlined, color: _blue, size: 21),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('ماشین حساب معاملاتی',
+            style: TextStyle(color: _text, fontSize: 16, fontWeight: FontWeight.bold))),
+        ]),
+        const SizedBox(height: 12),
+        _threeColumns([
+          _metricBox('درصد لیکوئید', _metricValue(liquidationDistance, suffix: '%')),
+          _metricBox('فاصله تا حد ضرر', _metricValue(stopDistance, suffix: '%')),
+          _metricBox('فاصله تا حد سود', _metricValue(targetDistance, suffix: '%')),
+        ]),
+        const SizedBox(height: 5),
+        _threeColumns([
+          _metricBox('قیمت لیکوئید', _metricValue(liquidation, decimals: _priceDecimals)),
+          _metricBox('ضرر معامله', _metricValue(loss, suffix: ' 
     final entry = _value(_entry);
     final stop = _value(_stop);
     final rr = _value(_riskReward);
@@ -765,7 +820,9 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
       backgroundColor: _background,
       appBar: AppBar(
         title: const Text('ماشین حساب معاملاتی'),
-        backgroundColor: _mainFrame, foregroundColor: _text, elevation: 0,
+        backgroundColor: _mainFrame,
+        foregroundColor: _text,
+        elevation: 0,
         actions: [
           IconButton(
             tooltip: 'به‌روزرسانی قیمت‌ها',
@@ -783,19 +840,35 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 26),
           children: [
+            _buildQuickSummarySection(),
+            const Divider(height: 22, thickness: 1, color: _border),
+            Row(children: [
+              Expanded(child: _livePricePanel()),
+            ]),
+            if (_marketError != null && !_market.isLive) ...[
+              const SizedBox(height: 5),
+              Text('وضعیت اتصال: $_marketError',
+                style: const TextStyle(color: _orange, fontSize: 10)),
+            ],
+            const SizedBox(height: 8),
             _buildPriceSection(),
-            const Divider(height: 22, thickness: 1, color: _border),
+            const Divider(height: 18, thickness: 1, color: _border),
             _buildCapitalSection(),
-            const Divider(height: 22, thickness: 1, color: _border),
+            const SizedBox(height: 8),
+            _buildDollarRateAndFeeSection(),
+            const SizedBox(height: 18),
+            _buildPricePositionSection(),
+            const Divider(height: 20, thickness: 1, color: _border),
             _buildRiskSection(),
             const SizedBox(height: 12),
             SizedBox(
               height: 46,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: _blue, foregroundColor: _text,
+                  backgroundColor: _blue,
+                  foregroundColor: _text,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                 ),
                 onPressed: _calculate,
@@ -812,7 +885,8 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: _red.withValues(alpha: 0.6)),
                 ),
-                child: Text(_error!, style: const TextStyle(color: _text, height: 1.5, fontSize: 12)),
+                child: Text(_error!,
+                  style: const TextStyle(color: _text, height: 1.5, fontSize: 12)),
               ),
             ],
             if (_result != null) ...[
@@ -823,12 +897,14 @@ class _TradingCalculatorPageState extends State<TradingCalculatorPage> {
                 height: 48,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: _green, foregroundColor: Colors.black,
+                    backgroundColor: _green,
+                    foregroundColor: Colors.black,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                   ),
                   onPressed: _isSaving ? null : _saveTrade,
                   icon: _isSaving
-                      ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(width: 17, height: 17,
+                          child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.save_alt),
                   label: Text(_isSaving ? 'در حال ثبت...' : 'ثبت معامله در معاملات باز',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
