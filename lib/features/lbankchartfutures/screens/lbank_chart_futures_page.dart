@@ -222,15 +222,18 @@ class _LBankChartFuturesPageState extends State<LBankChartFuturesPage> {
       fontWeight: FontWeight.w700,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      child: Row(
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        child: Row(
         children: [
           Expanded(flex: 30, child: Text('نماد', style: style)),
           Expanded(flex: 24, child: Text('قیمت', style: style, textAlign: TextAlign.end)),
           Expanded(flex: 22, child: Text('تغییر٪', style: style, textAlign: TextAlign.end)),
           Expanded(flex: 30, child: Text('صرافی / منبع', style: style, textAlign: TextAlign.end)),
         ],
+        ),
       ),
     );
   }
@@ -240,9 +243,11 @@ class _LBankChartFuturesPageState extends State<LBankChartFuturesPage> {
     final change = quote.change24hPct;
     return InkWell(
       onTap: () => _selectQuote(quote),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-        child: Row(
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          child: Row(
           children: [
             Expanded(
               flex: 30,
@@ -293,6 +298,8 @@ class _LBankChartFuturesPageState extends State<LBankChartFuturesPage> {
               ),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );
