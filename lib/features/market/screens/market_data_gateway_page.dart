@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/number_formatting/number_format_settings.dart';
 import '../services/market_data_gateway.dart';
 import 'market_source_diagnostics_page.dart';
+import '../../market_charts/screens/market_charts_page.dart';
 
 class MarketDataGatewayPage extends StatefulWidget {
   const MarketDataGatewayPage({super.key});
@@ -74,6 +75,13 @@ class _MarketDataGatewayPageState extends State<MarketDataGatewayPage> {
     appBar: AppBar(
       title: const Text('درگاه یکپارچه قیمت بازار'),
       actions: [
+        IconButton(
+          tooltip: 'باز کردن نمودار بازار',
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const MarketChartsPage(),
+          )),
+          icon: const Icon(Icons.show_chart),
+        ),
         IconButton(
           tooltip: 'آزمایش و عیب‌یابی همه منابع',
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
