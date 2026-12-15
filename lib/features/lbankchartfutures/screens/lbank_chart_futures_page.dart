@@ -217,6 +217,7 @@ class _LBankChartFuturesPageState extends State<LBankChartFuturesPage> {
     return '${quote.providerName} · $type';
   }
 
+  // Keep the symbol, price, change, and source columns in RTL order.
   Widget _resultHeader(BuildContext context) {
     final style = Theme.of(context).textTheme.labelSmall?.copyWith(
       fontWeight: FontWeight.w700,
