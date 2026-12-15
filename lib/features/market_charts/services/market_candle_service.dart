@@ -187,7 +187,9 @@ class MarketCandleService {
     if(data is! Map || data['code']?.toString()!='200') {
       throw Exception('LBank: ${data is Map?(data['message']??data['msg']):'پاسخ نامعتبر'}');
     }
-    return _rows(data['data'],(r){
+    final payload = data['data'];
+    final rows = payload is Map ? (payload['list'] ?? payload['data']) : payload;
+    return _rows(rows,(r){
       if(r is List) return MarketCandle(time:_time(r[0]),open:_n(r[1]),high:_n(r[2]),low:_n(r[3]),close:_n(r[4]),volume:_n(r[5]));
       return MarketCandle(time:_time(r['timestamp']??r['time']),open:_n(r['open']),high:_n(r['high']),low:_n(r['low']),close:_n(r['close']),volume:_n(r['qty']??r['volume']));
     });
