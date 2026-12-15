@@ -13,10 +13,14 @@ class LBankCandlestickChart extends StatefulWidget {
     super.key,
     required this.symbol,
     this.expanded = false,
+    this.candleLoader,
+    this.drawingScope = '',
   });
 
   final String symbol;
   final bool expanded;
+  final Future<List<LBankKline>> Function(String symbol, String interval)? candleLoader;
+  final String drawingScope;
 
   @override
   State<LBankCandlestickChart> createState() =>
@@ -395,6 +399,10 @@ class _LBankCandlestickChartState extends State<LBankCandlestickChart> {
       ? 'GOLDUSDT'
       : widget.symbol.trim().toUpperCase();
 
+  String get _drawingKey => widget.drawingScope.isEmpty
+      ? _symbol
+      : '${widget.drawingScope}|$_symbol';
+
   @override
   void initState() {
     super.initState();
@@ -426,19 +434,20 @@ class _LBankCandlestickChartState extends State<LBankCandlestickChart> {
   }
 
   Future<void> _loadDrawings() async {
-    final items = await _drawingStore.load(symbol: _symbol, interval: _interval);
+    final items = await _drawingStore.load(symbol: _drawingKey, interval: _interval);
     if (!mounted) return;
     setState(() => _drawings = items);
   }
 
   Future<void> _saveDrawings() async {
-    await _drawingStore.save(symbol: _symbol, interval: _interval, drawings: _drawings);
+    await _drawingStore.save(symbol: _drawingKey, interval: _interval, drawings: _drawings);
   }
 
   @override
   void didUpdateWidget(covariant LBankCandlestickChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.symbol.trim().toUpperCase() != _symbol) {
+    if (oldWidget.symbol.trim().toUpperCase() != _symbol ||
+        oldWidget.drawingScope != widget.drawingScope) {
       _panOffset = 0;
       _crosshair = null;
       _selectedDrawingId = null;
@@ -460,9 +469,21 @@ class _LBankCandlestickChartState extends State<LBankCandlestickChart> {
       _crosshair = null;
     });
     try {
-      await _service.connect(symbol: _symbol, interval: _interval);
-      if (mounted && _candles.isEmpty) {
-        setState(() => _loading = false);
+      final loader = widget.candleLoader;
+      if (loader != null) {
+        final candles = await loader(_symbol, _interval);
+        if (!mounted) return;
+        setState(() {
+          _candles = candles;
+          _loading = false;
+          _error = candles.isEmpty ? 'برای این نماد کندل معتبری دریافت نشد.' : null;
+          if (_panOffset == 0) _crosshair = null;
+        });
+      } else {
+        await _service.connect(symbol: _symbol, interval: _interval);
+        if (mounted && _candles.isEmpty) {
+          setState(() => _loading = false);
+        }
       }
     } catch (error) {
       if (!mounted) return;
