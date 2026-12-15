@@ -361,6 +361,7 @@ class _MarketChartsPageState extends State<MarketChartsPage> {
                     ),
                     symbol: _selectedQuote!.symbol,
                     drawingScope: _selectedQuote!.providerId,
+                    initialInterval: _interval,
                     candleLoader: _loadSelectedCandles,
                   ),
                 ),
