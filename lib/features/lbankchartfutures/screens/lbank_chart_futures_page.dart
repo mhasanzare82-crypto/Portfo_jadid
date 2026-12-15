@@ -248,57 +248,57 @@ class _LBankChartFuturesPageState extends State<LBankChartFuturesPage> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
           child: Row(
-          children: [
-            Expanded(
-              flex: 30,
-              child: Text(
-                quote.symbol,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.ltr,
-                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            Expanded(
-              flex: 24,
-              child: Text(
-                _formatPrice(quote.price),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                textDirection: TextDirection.ltr,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontFeatures: const [],
-                  fontWeight: FontWeight.w600,
+            children: [
+              Expanded(
+                flex: 30,
+                child: Text(
+                  quote.symbol,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              flex: 22,
-              child: Text(
-                _formatChange(change),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                textDirection: TextDirection.ltr,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: _changeColor(change, context),
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                flex: 24,
+                child: Text(
+                  _formatPrice(quote.price),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  textDirection: TextDirection.ltr,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              flex: 30,
-              child: Text(
-                _sourceLabel(quote),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: theme.textTheme.labelSmall,
+              Expanded(
+                flex: 22,
+                child: Text(
+                  _formatChange(change),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  textDirection: TextDirection.ltr,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: _changeColor(change, context),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
-          ],
-        ),
+              Expanded(
+                flex: 30,
+                child: Text(
+                  _sourceLabel(quote),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.labelSmall,
+                ),
+              ),
+            ],
           ),
         ),
       ),
