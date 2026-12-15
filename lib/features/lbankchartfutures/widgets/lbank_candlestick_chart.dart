@@ -15,12 +15,14 @@ class LBankCandlestickChart extends StatefulWidget {
     this.expanded = false,
     this.candleLoader,
     this.drawingScope = '',
+    this.initialInterval = '1m',
   });
 
   final String symbol;
   final bool expanded;
   final Future<List<LBankKline>> Function(String symbol, String interval)? candleLoader;
   final String drawingScope;
+  final String initialInterval;
 
   @override
   State<LBankCandlestickChart> createState() =>
@@ -406,6 +408,9 @@ class _LBankCandlestickChartState extends State<LBankCandlestickChart> {
   @override
   void initState() {
     super.initState();
+    _interval = _intervals.contains(widget.initialInterval)
+        ? widget.initialInterval
+        : '1m';
     _subscription = _service.candlesStream.listen((candles) {
       if (!mounted) return;
       setState(() {
