@@ -19,6 +19,7 @@ on:
       - feature/account-performance-unified
       - technical_chart
       - feature/lbankchartfutures
+      - feature/shared-market-symbols-lbank-chart
     paths:
       - '.github/workflows/build-apk.yml'
       - 'lib/**'
