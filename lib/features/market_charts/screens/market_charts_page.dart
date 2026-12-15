@@ -48,8 +48,20 @@ class _MarketChartsPageState extends State<MarketChartsPage> {
 
   Future<void> _initialize() async {
     try {
-      await _gateway.initialize(startPolling: false);
+      await _gateway.initialize(startPolling: true);
       await _gateway.refreshAll();
+      // The app may already be refreshing the gateway from its startup hook.
+      // Wait for that pass to finish before issuing any missing-provider refreshes.
+      var waitCount = 0;
+      while (_gateway.isRefreshing && waitCount < 250) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        waitCount++;
+      }
+      for (final id in _exchangeNames.keys) {
+        if (_gateway.isEnabled(id) && _gateway.quotesFor(id).isEmpty) {
+          await _gateway.refreshProvider(id);
+        }
+      }
       if (!mounted) return;
       setState(() {
         _initializing = false;
