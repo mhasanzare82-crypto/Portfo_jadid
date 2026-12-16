@@ -3,6 +3,7 @@ import 'account_management_hub_page.dart';
 import 'account_overview_card.dart';
 import 'markets_management_page.dart';
 import 'settings_page.dart';
+import '../../../features/project_address_book/screens/project_address_book_page.dart';
 import '../../../features/trade_management/screens/trade_management_page.dart';
 import '../../technical_chart/screens/technical_chart_page.dart';
 import '../../lbankchartfutures/screens/lbank_chart_futures_page.dart';
@@ -41,6 +42,8 @@ class SignalTradeDashboardPage extends StatelessWidget {
           title: 'بازارها', page: const MarketsManagementPage()),
         _dashboardCard(context, icon: Icons.query_stats_outlined,
           title: 'چارت تحلیل', page: const TechnicalChartPage()),
+        _dashboardCard(context, icon: Icons.account_tree_outlined,
+          title: 'آدرس‌ها', page: const ProjectAddressBookPage()),
       ],
     ),
   );
