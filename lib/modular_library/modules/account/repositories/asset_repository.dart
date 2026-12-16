@@ -1,5 +1,5 @@
-import '../../../database/app_database.dart';
-import '../models/asset.dart';
+import 'package:portfo_azar/database/app_database.dart';
+import 'package:portfo_azar/modular_library/modules/account/models/asset.dart';
 class AssetRepository {
   Future<List<Asset>> getAllAssets({bool includeDisabled = true}) async {
     final db = await AppDatabase.instance.database;
