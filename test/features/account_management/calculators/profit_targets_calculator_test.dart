@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:portfo_azar/features/account_management/calculators/profit_targets_calculator.dart';
+import 'package:portfo_azar/modular_library/modules/account_targets/profit_targets_calculator.dart';
 
 void main() {
   group('ProfitTargetsCalculator', () {

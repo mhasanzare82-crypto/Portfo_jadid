@@ -1,5 +1,5 @@
-import 'package:portfo_azar/core/market_data/market_data_service.dart';
-import 'package:portfo_azar/database/app_database.dart';
+import 'package:portfo_azar/modular_library/shared/market_data/market_data_service.dart';
+import 'package:portfo_azar/modular_library/shared/database/app_database.dart';
 import 'package:portfo_azar/modular_library/modules/account_targets/profit_targets_calculator.dart';
 
 /// Target progress includes closed-trade realized PnL and current floating

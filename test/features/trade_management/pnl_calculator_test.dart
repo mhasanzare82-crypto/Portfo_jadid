@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:portfo_azar/features/trade_management/calculators/pnl_calculator.dart';
-import 'package:portfo_azar/features/trade_management/models/trade.dart';
+import 'package:portfo_azar/modular_library/modules/trading/calculators/pnl_calculator.dart';
+import 'package:portfo_azar/modular_library/modules/trading/models/trade.dart';
 
 Trade _trade({TradeDirection direction=TradeDirection.long,double fee=0})=>Trade(
   tradeId:'test-1',assetSymbol:'GOLDUSDT',tradeDirection:direction,
