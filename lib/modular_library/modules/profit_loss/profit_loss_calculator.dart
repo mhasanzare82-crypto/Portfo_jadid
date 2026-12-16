@@ -1,4 +1,4 @@
-/// محاسبات مستقل سود و زیان تحقق‌یافته و خالص معاملات.
+/// محاسبات سود و زیان تحقق‌یافته برای گزارش‌های دوره‌ای.
 class ProfitLossCalculator {
   static double netPnl({
     required String direction,
