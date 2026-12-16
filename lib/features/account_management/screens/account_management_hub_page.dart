@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'account_performance_page.dart';
-import 'profit_loss_page.dart';
 
-/// Entry point for account performance and the independent PnL report.
+/// Entry point for the unified account performance page.
 class AccountManagementHubPage extends StatelessWidget {
   const AccountManagementHubPage({super.key});
 
@@ -48,16 +47,9 @@ class AccountManagementHubPage extends StatelessWidget {
               icon: Icons.monitor_heart_outlined,
               title: 'عملکرد حساب',
               subtitle:
-                  'سرمایه اولیه، مدیریت سرمایه و تنظیم و پیگیری تارگت‌های سود',
+                  'سرمایه اولیه، مدیریت سرمایه، تارگت‌ها و گزارش کامل سود و زیان',
               onTap: () =>
                   _openPage(context, const AccountPerformancePage()),
-            ),
-            const SizedBox(height: 12),
-            _actionCard(
-              icon: Icons.analytics_outlined,
-              title: 'گزارش سود و زیان',
-              subtitle: 'عملکرد روزانه، هفتگی، ماهانه و کل حساب',
-              onTap: () => _openPage(context, const ProfitLossPage()),
             ),
           ],
         ),
