@@ -1,6 +1,6 @@
-import '../../../core/market_data/market_data_service.dart';
-import '../../../database/app_database.dart';
-import '../calculators/profit_loss_calculator.dart';
+import 'package:portfo_azar/core/market_data/market_data_service.dart';
+import 'package:portfo_azar/database/app_database.dart';
+import 'package:portfo_azar/modular_library/modules/profit_loss/profit_loss_calculator.dart';
 
 /// Combines realized PnL from closed trades with mark-to-market PnL
 /// from open trades. Open PnL is attributed to the trade's entry period.
