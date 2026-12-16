@@ -21,13 +21,11 @@ class TradeManagementModulePage extends StatefulWidget {
   State<TradeManagementModulePage> createState()=>_TradeManagementModulePageState();
 }
 
-class _TradeManagementModulePageState extends State<TradeManagementModulePage> with SingleTickerProviderStateMixin {
+class _TradeManagementModulePageState extends State<TradeManagementModulePage> {
   final _repo=TradeRepository();
-  late final TabController _tabs;
   List<Trade> _open=[],_closed=[];
   bool _loading=true;
-  @override void initState(){super.initState();_tabs=TabController(length:3,vsync:this,initialIndex:widget.initialTabIndex.clamp(0,2));_load();if(widget.openNewTradeOnStart){WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_createTrade();});}}
-  @override void dispose(){_tabs.dispose();super.dispose();}
+  @override void initState(){super.initState();_load();if(widget.openNewTradeOnStart){WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_createTrade();});}}
   Future<void> _load() async {
     if(mounted)setState(()=>_loading=true);
     try {
@@ -117,32 +115,97 @@ class _TradeManagementModulePageState extends State<TradeManagementModulePage> w
     try{await _repo.deleteTrade(t.tradeId);await _load();}catch(e){_message('حذف ناموفق بود: $e',true);}
   }
 
-  @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(widget.pageTitle),bottom:widget.showTabs?TabBar(controller:_tabs,tabs:const[
-      Tab(text:'نمای کلی',icon:Icon(Icons.dashboard_outlined)),
-      Tab(text:'معاملات باز',icon:Icon(Icons.trending_up)),
-      Tab(text:'تاریخچه',icon:Icon(Icons.history)),
-    ]):null,actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh))]),
-    floatingActionButton:widget.showFab?FloatingActionButton.extended(onPressed:_createTrade,icon:const Icon(Icons.add),label:const Text('ثبت معامله')):null,
-    body:_loading?const Center(child:CircularProgressIndicator()):AnimatedBuilder(
-      animation: MarketDataService.instance,
-      builder: (context, _) => TabBarView(controller:_tabs,children:[
-      _overview(),_tradeList(_open,isOpen:true),_tradeList(_closed,isOpen:false),
-    ]),
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.pageTitle),
+      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
     ),
+    body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : AnimatedBuilder(
+            animation: MarketDataService.instance,
+            builder: (context, _) => _overview(),
+          ),
   );
 
-  Widget _overview()=>RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[
-    _metric('معاملات باز',_open.length.toString(),Icons.lock_open),
-    _metric('معاملات بسته',_closed.length.toString(),Icons.lock),
-    _metric('سرمایه درگیر معاملات باز','${NumberFormatSettings.instance.formatNumber(_sumMargin(_open))} USD',Icons.account_balance_wallet_outlined),
-    _metric('سود و زیان تحقق‌یافته','${NumberFormatSettings.instance.formatNumber(_sumPnl(_closed))} USD',Icons.show_chart),
-    _metric('سود و زیان شناور','${NumberFormatSettings.instance.formatNumber(_totalFloatingPnl)} USD',Icons.trending_up),
-    _metric('معاملات دارای قیمت زنده','$_pricedOpenTrades از ${_open.length}',Icons.price_change),
-    Card(child:ListTile(leading:const Icon(Icons.tune),title:const Text('تنظیمات معامله'),subtitle:const Text('مدیریت فیلدهای اختصاصی و چک‌لیست پیش از معامله'),trailing:const Icon(Icons.chevron_left),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const TradeSetupPage())))),
-    const SizedBox(height:12),const Text('آخرین معاملات',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),
-    ...[..._open,..._closed].take(5).map((t)=>_tradeCard(t,isOpen:t.tradeStatus==TradeStatus.open)),
-  ]));
+  Widget _overview() {
+    final recentTrades = [..._open, ..._closed]
+      ..sort((a, b) => b.entryTime.compareTo(a.entryTime));
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _createTrade,
+              icon: const Icon(Icons.add),
+              label: const Text('ثبت معامله جدید'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _metric('معاملات باز', _open.length.toString(), Icons.lock_open),
+          _metric('معاملات بسته', _closed.length.toString(), Icons.lock),
+          _metric(
+            'سرمایه درگیر معاملات باز',
+            '${NumberFormatSettings.instance.formatNumber(_sumMargin(_open))} USD',
+            Icons.account_balance_wallet_outlined,
+          ),
+          _metric(
+            'سود و زیان تحقق‌یافته',
+            '${NumberFormatSettings.instance.formatNumber(_sumPnl(_closed))} USD',
+            Icons.show_chart,
+          ),
+          _metric(
+            'سود و زیان شناور',
+            '${NumberFormatSettings.instance.formatNumber(_totalFloatingPnl)} USD',
+            Icons.trending_up,
+          ),
+          _metric(
+            'معاملات دارای قیمت زنده',
+            '$_pricedOpenTrades از ${_open.length}',
+            Icons.price_change,
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.tune),
+              title: const Text('تنظیمات معامله'),
+              subtitle: const Text('مدیریت فیلدهای اختصاصی و چک‌لیست پیش از معامله'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TradeSetupPage()),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'آخرین معاملات',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          if (recentTrades.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(child: Text('هنوز معامله‌ای ثبت نشده است.')),
+            )
+          else
+            ...recentTrades
+                .take(5)
+                .map((trade) => _tradeCard(
+                      trade,
+                      isOpen: trade.tradeStatus == TradeStatus.open,
+                    )),
+        ],
+      ),
+    );
+  }
   Widget _metric(String label,String value,IconData icon)=>Card(child:ListTile(leading:Icon(icon),title:Text(label),trailing:Text(value,style:const TextStyle(fontWeight:FontWeight.bold))));
   Widget _tradeList(List<Trade> trades,{required bool isOpen})=>RefreshIndicator(onRefresh:_load,child:trades.isEmpty?ListView(children:[Padding(padding:const EdgeInsets.all(48),child:Center(child:Text(isOpen?'معامله بازی ثبت نشده است.':'تاریخچه معامله‌ای خالی است.')))]):ListView(padding:const EdgeInsets.all(12),children:trades.map((t)=>_tradeCard(t,isOpen:isOpen)).toList()));
   Widget _tradeCard(Trade t,{required bool isOpen}) {
