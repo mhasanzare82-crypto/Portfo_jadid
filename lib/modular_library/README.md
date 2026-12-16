@@ -1,0 +1,44 @@
+# Portfo Modular Library
+
+This library is an in-repository extraction area for the existing Portfo application.
+The source feature files remain in place while modules are copied and their imports
+are adjusted to reference stable package paths. UI pages are not redirected until
+each module has been reviewed and the integration plan is explicit.
+
+## Extraction map
+
+| Source in `lib/features` | Modular destination | Responsibility |
+|---|---|---|
+| account_management/calculators/capital_pnl_calculator.dart | modules/capital | Capital, realized and floating PnL calculations |
+| account_management/calculators/profit_loss_calculator.dart | modules/profit_loss | Realized PnL calculations |
+| account_management/calculators/profit_targets_calculator.dart | modules/account_targets | Account and trade target calculations |
+| account_management/models/asset.dart | modules/account/models | Asset model |
+| account_management/repositories/account_repository.dart | modules/account/repositories | Account settings persistence |
+| account_management/repositories/asset_repository.dart | modules/account/repositories | Asset persistence |
+| account_management/repositories/capital_management_repository.dart | modules/capital/repositories | Capital summary and live-price completeness |
+| account_management/repositories/profit_loss_repository.dart | modules/profit_loss/repositories | Periodic realized/floating PnL report |
+| account_management/repositories/profit_targets_repository.dart | modules/account_targets/repositories | Target progress and persistence |
+| trade_management/calculators/pnl_calculator.dart | modules/trading/calculators | Position PnL, risk, reward and R:R |
+| trade_management/models/* | modules/trading/models | Trade, custom-field and experience models |
+| trade_management/repositories/* | modules/trading/repositories | Trade, notes, custom fields, experiences and PnL history |
+| market/models/* | modules/market/models | Market quote and LBank ticker models |
+| market/providers/market_provider_adapters.dart | modules/market/providers | Provider adapters |
+| market/services/* | modules/market/services | Market gateway and LBank market service |
+| lbankchartfutures/models/* | modules/charts/lbank/models | Chart drawing and Fibonacci models |
+| lbankchartfutures/services/* | modules/charts/lbank/services | Drawing persistence, Fibonacci profiles and K-line service |
+
+## Shared dependencies
+
+Some extracted repositories intentionally continue to use existing application
+infrastructure through package imports, including `AppDatabase` and the shared
+`MarketDataService`. These are dependencies, not duplicated implementations.
+They can be extracted into `shared` modules in a later pass after dependency
+boundaries are documented.
+
+## Current migration policy
+
+- Do not delete the original feature implementation during extraction.
+- Keep the copied business logic faithful to the source.
+- Change only import paths required by the new module location.
+- Do not connect screens to new paths until the module and its dependencies are reviewed.
+- Add a module to `modular_library.dart` only after its imports are coherent.
