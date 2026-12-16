@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import '../../database/app_database.dart';
+import 'package:portfo_azar/modular_library/shared/database/app_database.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// Persists the selected visual theme independently from business logic.

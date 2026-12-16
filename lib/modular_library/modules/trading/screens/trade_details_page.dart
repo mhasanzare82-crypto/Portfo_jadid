@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../core/number_formatting/number_format_settings.dart';
-import '../../../core/typography/app_numeric_text.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/typography/app_numeric_text.dart';
 import '../models/trade.dart';
 import '../models/experience.dart';
 import '../models/custom_field.dart';
@@ -11,7 +11,7 @@ import '../repositories/trade_note_repository.dart';
 import '../repositories/trade_pnl_history_repository.dart';
 import '../repositories/trade_repository.dart';
 import '../calculators/pnl_calculator.dart';
-import '../../../core/market_data/market_data_service.dart';
+import 'package:portfo_azar/modular_library/shared/market_data/market_data_service.dart';
 import 'trade_edit_dialog.dart';
 
 class TradeDetailsPage extends StatefulWidget {

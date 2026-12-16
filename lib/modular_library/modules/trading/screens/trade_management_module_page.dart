@@ -1,5 +1,5 @@
-import '../../../core/number_formatting/number_format_settings.dart';
-import '../../../core/typography/app_numeric_text.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/typography/app_numeric_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/trade.dart';
@@ -8,7 +8,7 @@ import '../calculators/pnl_calculator.dart';
 import 'trade_details_page.dart';
 import 'trade_setup_page.dart';
 import '../../market/services/lbank_market_service.dart';
-import '../../../core/market_data/market_data_service.dart';
+import 'package:portfo_azar/modular_library/shared/market_data/market_data_service.dart';
 
 class TradeManagementModulePage extends StatefulWidget {
   const TradeManagementModulePage({super.key, this.initialTabIndex = 0, this.showTabs = true, this.showFab = true, this.openNewTradeOnStart = false, this.pageTitle = 'مدیریت معاملات'});

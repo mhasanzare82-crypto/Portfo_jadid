@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/app_database.dart';
+import 'package:portfo_azar/modular_library/shared/database/app_database.dart';
 
 /// Independent, persisted typography preferences. These values only affect rendering.
 class TypographySettings extends ChangeNotifier {

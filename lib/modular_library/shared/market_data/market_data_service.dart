@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-import '../../features/market/models/lbank_ticker.dart';
-import '../../features/market/services/lbank_market_service.dart';
+import 'package:portfo_azar/modular_library/modules/market/models/lbank_ticker.dart';
+import 'package:portfo_azar/modular_library/modules/market/services/lbank_market_service.dart';
 
 /// App-wide read-only facade for live market prices.
 ///
