@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../../../database/app_database.dart';
+import 'package:portfo_azar/database/app_database.dart';
 import '../models/market_quote.dart';
 import '../providers/market_provider_adapters.dart';
 import 'lbank_market_service.dart';
