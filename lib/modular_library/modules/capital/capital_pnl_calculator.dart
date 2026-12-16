@@ -1,4 +1,3 @@
-/// محاسبات مستقل سرمایه و سود و زیان تجمیعی حساب.
 class CapitalPnlCalculator {
   static double closedPnl(Iterable<Map<String, Object?>> trades) {
     return trades.fold<double>(0, (sum, trade) {
@@ -13,7 +12,6 @@ class CapitalPnlCalculator {
       return sum + gross - _fee(trade);
     });
   }
-
   static double floatingPnl(Iterable<Map<String, Object?>> trades, Map<String, double> prices) {
     return trades.fold<double>(0, (sum, trade) {
       final symbol = trade['asset_symbol']?.toString().trim().toUpperCase() ?? '';
@@ -26,24 +24,14 @@ class CapitalPnlCalculator {
       return sum + gross - _fee(trade);
     });
   }
-
-  static double currentCapital({
-    required double initialCapital,
-    required double realizedPnl,
-    required double floatingPnl,
-  }) {
-    if (![initialCapital, realizedPnl, floatingPnl].every((v) => v.isFinite)) {
-      return initialCapital;
-    }
+  static double currentCapital({required double initialCapital, required double realizedPnl, required double floatingPnl}) {
+    if (![initialCapital, realizedPnl, floatingPnl].every((v) => v.isFinite)) return initialCapital;
     return initialCapital + realizedPnl + floatingPnl;
   }
-
   static double _fee(Map<String, Object?> trade) {
     final volume = _number(trade['volume_amount']);
     final feePerHundred = _number(trade['fee_per_hundred']);
     return volume > 0 && feePerHundred > 0 ? volume / 100 * feePerHundred : 0;
   }
-
-  static double _number(Object? value) =>
-      value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? 0;
+  static double _number(Object? value) => value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? 0;
 }
