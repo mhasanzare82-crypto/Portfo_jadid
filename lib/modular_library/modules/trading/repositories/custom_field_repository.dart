@@ -1,7 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../../database/app_database.dart';
-import '../models/custom_field.dart';
+import 'package:portfo_azar/database/app_database.dart';
+import 'package:portfo_azar/modular_library/modules/trading/models/custom_field.dart';
 
 class CustomFieldRepository {
   final AppDatabase _database = AppDatabase.instance;
