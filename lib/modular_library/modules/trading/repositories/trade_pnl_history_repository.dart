@@ -1,8 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../calculators/pnl_calculator.dart';
-import '../../../database/app_database.dart';
-import '../models/trade.dart';
+import 'package:portfo_azar/database/app_database.dart';
+import 'package:portfo_azar/modular_library/modules/trading/models/trade.dart';
 
 class TradePnlHistoryPoint {
   const TradePnlHistoryPoint({
