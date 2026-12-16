@@ -8,6 +8,7 @@ import '../../../core/typography/app_numeric_text.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/capital_management_repository.dart';
 import '../repositories/profit_targets_repository.dart';
+import 'profit_loss_page.dart';
 
 /// A single page containing the complete account-capital and profit-target
 /// workflows. The existing repositories remain the source of truth.
@@ -22,6 +23,7 @@ class _AccountPerformancePageState extends State<AccountPerformancePage> {
   final _accounts = AccountRepository();
   final _capitalKey = GlobalKey<_CapitalPerformanceSectionState>();
   final _targetsKey = GlobalKey<_ProfitTargetsSectionState>();
+  final _profitLossKey = GlobalKey<ProfitLossReportSectionState>();
   Map<String, double> _settings = {};
   bool _loading = true;
 
@@ -204,6 +206,7 @@ class _AccountPerformancePageState extends State<AccountPerformancePage> {
     await _loadAccountSettings();
     await _capitalKey.currentState?.reload();
     await _targetsKey.currentState?.reload();
+    await _profitLossKey.currentState?.reload();
   }
 
   @override
@@ -256,6 +259,13 @@ class _AccountPerformancePageState extends State<AccountPerformancePage> {
                     ),
                     const SizedBox(height: 8),
                     _ProfitTargetsSection(key: _targetsKey),
+                    const SizedBox(height: 24),
+                    Text(
+                      'گزارش سود و زیان',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    ProfitLossReportSection(key: _profitLossKey),
                   ],
                 ),
               ),
