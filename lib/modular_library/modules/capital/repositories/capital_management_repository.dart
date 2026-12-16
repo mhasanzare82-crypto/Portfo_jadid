@@ -1,6 +1,6 @@
-import '../../../core/market_data/market_data_service.dart';
-import '../../../database/app_database.dart';
-import '../calculators/capital_pnl_calculator.dart';
+import 'package:portfo_azar/core/market_data/market_data_service.dart';
+import 'package:portfo_azar/database/app_database.dart';
+import 'package:portfo_azar/modular_library/modules/capital/capital_pnl_calculator.dart';
 
 class CapitalManagementRepository {
   Future<Map<String, Object?>> getCapitalSummary() async {
