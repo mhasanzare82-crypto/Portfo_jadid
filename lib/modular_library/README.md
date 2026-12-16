@@ -57,3 +57,11 @@ boundaries are documented.
 مسیرهای جدید در فایل `modular_library.dart` نیز export شده‌اند تا در مراحل بعدی قابل ارجاع باشند.
 
 **نکته مهم:** این مرحله انتقال فایل و آماده‌سازی سطح دسترسی کتابخانه است؛ هنوز یکپارچه‌سازی وابستگی‌های داخلی فایل‌های منتقل‌شده، اصلاح importها برای استقلال کامل، و بررسی تحلیل ایستا/بیلد انجام نشده است. فایل‌های اصلی `lib/features` و `lib/core` حذف نشده‌اند.
+
+
+## Shared financial arithmetic
+
+- `shared/finance/pnl_math.dart` is the pure common arithmetic kernel for gross PnL, fees, and net PnL.
+- Capital, profit/loss reporting, account targets, and trade calculators delegate their arithmetic to this kernel.
+- Each module retains its existing storage semantics (for example, how a persisted `final_pnl` value of zero is interpreted); the shared kernel does not decide database fallback policy.
+- Unit tests for the shared formulas live in `test/modular_library/shared/finance/pnl_math_test.dart`.

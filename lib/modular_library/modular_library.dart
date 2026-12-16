@@ -68,6 +68,7 @@ export 'modules/charts/technical/screens/technical_chart_page.dart';
 export 'modules/project_address_book/data/project_address_book_data.dart';
 export 'modules/project_address_book/repositories/project_address_book_repository.dart';
 export 'modules/project_address_book/screens/project_address_book_page.dart';
+export 'shared/finance/pnl_math.dart';
 export 'shared/market_data/market_data_service.dart';
 export 'shared/number_formatting/number_format_settings.dart';
 export 'shared/typography/app_numeric_text.dart';

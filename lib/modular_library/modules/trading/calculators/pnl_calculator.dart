@@ -1,16 +1,24 @@
 import 'package:portfo_azar/modular_library/modules/trading/models/trade.dart';
+import 'package:portfo_azar/modular_library/shared/finance/pnl_math.dart';
+
 
 class PnlCalculator {
   static double grossPnl(Trade t, double price) {
     final entry=t.entryPrice;
     if(entry==null || entry<=0 || price<=0 || t.volumeAmount<=0) return 0;
-    final change=t.tradeDirection==TradeDirection.long
-      ? (price-entry)/entry : (entry-price)/entry;
-    return t.volumeAmount*change;
+    return PnlMath.grossPnl(
+      entryPrice: entry, price: price, volume: t.volumeAmount,
+      isShort: t.tradeDirection == TradeDirection.short,
+    );
   }
-  static double fee(Trade t) => t.volumeAmount<=0 || t.feePerHundred<=0
-    ? 0 : (t.volumeAmount/100)*t.feePerHundred;
-  static double netPnl(Trade t,double price)=>grossPnl(t,price)-fee(t);
+  static double fee(Trade t) => PnlMath.fee(
+    volume: t.volumeAmount, feePerHundred: t.feePerHundred,
+  );
+  static double netPnl(Trade t,double price)=>PnlMath.netPnl(
+    entryPrice: t.entryPrice ?? 0, price: price, volume: t.volumeAmount,
+    isShort: t.tradeDirection == TradeDirection.short,
+    feePerHundred: t.feePerHundred,
+  );
   static double pnlPercentOfVolume(Trade t,double p)=>t.volumeAmount<=0?0:netPnl(t,p)/t.volumeAmount*100;
   static double pnlPercentOfMargin(Trade t,double p)=>t.marginAmount<=0?0:netPnl(t,p)/t.marginAmount*100;
   static double tradeProfit(Trade t,double p)=>netPnl(t,p).clamp(0,double.infinity).toDouble();

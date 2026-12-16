@@ -1,3 +1,4 @@
+import 'package:portfo_azar/modular_library/shared/finance/pnl_math.dart';
 /// محاسبات سود و زیان تحقق‌یافته برای گزارش‌های دوره‌ای.
 class ProfitLossCalculator {
   static double netPnl({
@@ -8,12 +9,13 @@ class ProfitLossCalculator {
     required double feePerHundred,
   }) {
     if (entryPrice <= 0 || exitPrice <= 0 || volume <= 0) return 0;
-    final change = direction == 'short'
-        ? (entryPrice - exitPrice) / entryPrice
-        : (exitPrice - entryPrice) / entryPrice;
-    final gross = volume * change;
-    final fee = feePerHundred > 0 ? (volume / 100) * feePerHundred : 0.0;
-    return gross - fee;
+    return PnlMath.netPnl(
+      entryPrice: entryPrice,
+      price: exitPrice,
+      volume: volume,
+      isShort: direction == 'short',
+      feePerHundred: feePerHundred,
+    );
   }
 
   static double closedTradePnl(Map<String, Object?> row) {
