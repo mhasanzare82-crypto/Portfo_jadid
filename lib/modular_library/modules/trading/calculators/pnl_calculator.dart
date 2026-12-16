@@ -1,4 +1,4 @@
-import '../models/trade.dart';
+import 'package:portfo_azar/modular_library/modules/trading/models/trade.dart';
 
 class PnlCalculator {
   static double grossPnl(Trade t, double price) {
