@@ -26,9 +26,10 @@ void main() {
         'fee_per_hundred': 1,
       }, 90), 9);
     });
-    test('returns zero for invalid live market price', () {
+    test('returns zero for invalid live market price even when a fee is configured', () {
       expect(ProfitTargetsCalculator.openTradePnl({
         'trade_direction': 'long', 'entry_price': 100, 'volume_amount': 100,
+        'fee_per_hundred': 1,
       }, 0), 0);
     });
     test('recalculates long and short PnL when persisted value is zero', () {

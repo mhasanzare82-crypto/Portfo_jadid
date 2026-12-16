@@ -1,6 +1,9 @@
 import 'package:portfo_azar/modular_library/shared/financial_calculations/floating_pnl.dart';
 import 'package:portfo_azar/modular_library/shared/financial_calculations/realized_pnl.dart';
 
+import 'package:portfo_azar/modular_library/shared/financial_calculations/floating_pnl.dart';
+import 'package:portfo_azar/modular_library/shared/financial_calculations/realized_pnl.dart';
+
 class ProfitTargetsCalculator {
   static double targetAmount({
     required double initialBalance,
@@ -27,7 +30,7 @@ class ProfitTargetsCalculator {
 
   static double tradePnl(Map<String, Object?> row) {
     final stored = _number(row['final_pnl']);
-    // Keep the existing fallback rule: a stored zero is recalculated here.
+    // Preserve legacy fallback: a stored zero is recalculated from trade data.
     if (stored != 0) return stored;
     final entry = _number(row['entry_price']);
     final exit = _number(row['exit_price']);
@@ -46,9 +49,8 @@ class ProfitTargetsCalculator {
   static double openTradePnl(Map<String, Object?> row, double marketPrice) {
     final entry = _number(row['entry_price']);
     final volume = _number(row['volume_amount']);
-    if (!marketPrice.isFinite || marketPrice <= 0 || entry <= 0 || volume <= 0) {
-      return 0;
-    }
+    // Keep the existing finite-price guard before calling shared arithmetic.
+    if (!marketPrice.isFinite || marketPrice <= 0 || entry <= 0 || volume <= 0) return 0;
     final direction = row['trade_direction']?.toString().toLowerCase();
     return FloatingPnlCalculator.netPnl(
       isShort: direction == 'short',
