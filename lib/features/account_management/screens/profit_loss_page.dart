@@ -7,6 +7,48 @@ import '../../../core/number_formatting/number_format_settings.dart';
 import '../../../core/typography/app_numeric_text.dart';
 import '../repositories/profit_loss_repository.dart';
 
+/// Backward-compatible standalone report page for older internal routes.
+///
+/// The account hub no longer links to this page; the report is embedded in
+/// AccountPerformancePage. Keeping this widget avoids breaking existing
+/// navigation in ProfitLossManagementPage and other legacy callers.
+class ProfitLossPage extends StatefulWidget {
+  const ProfitLossPage({super.key});
+
+  @override
+  State<ProfitLossPage> createState() => _ProfitLossPageState();
+}
+
+class _ProfitLossPageState extends State<ProfitLossPage> {
+  final _reportKey = GlobalKey<ProfitLossReportSectionState>();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('مدیریت سود و زیان'),
+          actions: [
+            IconButton(
+              tooltip: 'به‌روزرسانی',
+              onPressed: () => _reportKey.currentState?.reload(),
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: RefreshIndicator(
+          onRefresh: () async {
+            await _reportKey.currentState?.reload(showLoading: true);
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              ProfitLossReportSection(key: _reportKey),
+            ],
+          ),
+        ),
+      );
+}
+
 /// Embedded profit/loss report used at the bottom of AccountPerformancePage.
 class ProfitLossReportSection extends StatefulWidget {
   const ProfitLossReportSection({super.key});
