@@ -47,7 +47,7 @@ jobs:
       - name: Generate web platform when missing
         run: |
           if [ ! -d web ]; then
-            flutter create --platforms=web --project-name portfo_azar .
+            flutter create --platforms=web --project-name portfo_asli .
           fi
 
       - name: Install dependencies
