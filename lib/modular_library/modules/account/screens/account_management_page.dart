@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/visual_settings/visual_settings.dart';
+import 'package:portfo_azar/modular_library/shared/visual_settings/visual_settings.dart';
 import 'classic_account_management_page.dart';
 import 'signal_trade_dashboard_page.dart';
 

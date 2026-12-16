@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../core/market_data/market_data_service.dart';
-import '../../../core/number_formatting/number_format_settings.dart';
-import '../../../core/typography/app_numeric_text.dart';
+import 'package:portfo_azar/modular_library/shared/market_data/market_data_service.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/typography/app_numeric_text.dart';
 import '../repositories/account_repository.dart';
-import '../repositories/capital_management_repository.dart';
-import '../repositories/profit_targets_repository.dart';
+import 'package:portfo_azar/modular_library/modules/capital/repositories/capital_management_repository.dart';
+import 'package:portfo_azar/modular_library/modules/account_targets/repositories/profit_targets_repository.dart';
 
 /// A single page containing the complete account-capital and profit-target
 /// workflows. The existing repositories remain the source of truth.

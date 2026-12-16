@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../repositories/capital_management_repository.dart';
+import 'package:portfo_azar/modular_library/modules/capital/repositories/capital_management_repository.dart';
 
 /// صفحه مستقل ماژول مدیریت سرمایه.
 class CapitalManagementModulePage extends StatefulWidget {

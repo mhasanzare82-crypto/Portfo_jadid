@@ -1,11 +1,11 @@
-import '../../../core/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
 import 'package:flutter/material.dart';
 import '../models/asset.dart';
 import '../repositories/account_repository.dart';
 import '../repositories/asset_repository.dart';
 import 'profit_targets_page.dart';
 import 'capital_management_page.dart';
-import '../../../features/trade_management/screens/trade_management_page.dart';
+import 'package:portfo_azar/modular_library/modules/trading/screens/trade_management_page.dart';
 
 class AccountManagementModulePage extends StatefulWidget {
   const AccountManagementModulePage({super.key});

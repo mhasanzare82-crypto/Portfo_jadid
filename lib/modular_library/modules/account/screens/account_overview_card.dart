@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../../../core/market_data/market_data_service.dart';
-import '../../../core/number_formatting/number_format_settings.dart';
-import '../../../core/typography/app_numeric_text.dart';
-import '../../../database/app_database.dart';
+import 'package:portfo_azar/modular_library/shared/market_data/market_data_service.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/typography/app_numeric_text.dart';
+import 'package:portfo_azar/modular_library/shared/database/app_database.dart';
 import '../../market/models/market_quote.dart';
 import '../../market/services/market_data_gateway.dart';
-import '../repositories/capital_management_repository.dart';
+import 'package:portfo_azar/modular_library/modules/capital/repositories/capital_management_repository.dart';
 
 /// Live account snapshot and a selectable live market ticker shared by dashboards.
 class AccountOverviewCard extends StatefulWidget {
