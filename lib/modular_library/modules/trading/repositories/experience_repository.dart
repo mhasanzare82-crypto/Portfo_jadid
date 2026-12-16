@@ -1,7 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../../database/app_database.dart';
-import '../models/experience.dart';
+import 'package:portfo_azar/database/app_database.dart';
+import 'package:portfo_azar/modular_library/modules/trading/models/experience.dart';
 
 class ExperienceRepository {
   ExperienceRepository({
