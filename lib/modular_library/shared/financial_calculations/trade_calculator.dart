@@ -1,4 +1,6 @@
-/// محاسبات پایه هر معامله با ورودی‌های ساده و مستقل از مدل Trade.
+import 'package:portfo_azar/modular_library/shared/finance/pnl_math.dart';
+
+/// محاسبات معامله با ورودی‌های ساده و مستقل از مدل Trade.
 class TradeCalculator {
   static double grossPnl({
     required bool isShort,
@@ -6,22 +8,18 @@ class TradeCalculator {
     required double marketPrice,
     required double volume,
   }) {
-    final entry = entryPrice;
-    if (entry == null || entry <= 0 || marketPrice <= 0 || volume <= 0) return 0;
-    final change = isShort
-        ? (entry - marketPrice) / entry
-        : (marketPrice - entry) / entry;
-    return volume * change;
+    return PnlMath.grossPnl(
+      entryPrice: entryPrice ?? 0,
+      price: marketPrice,
+      volume: volume,
+      isShort: isShort,
+    );
   }
 
   static double fee({
     required double volume,
     required double feePerHundred,
-  }) {
-    return volume <= 0 || feePerHundred <= 0
-        ? 0
-        : (volume / 100) * feePerHundred;
-  }
+  }) => PnlMath.fee(volume: volume, feePerHundred: feePerHundred);
 
   static double netPnl({
     required bool isShort,
@@ -29,15 +27,13 @@ class TradeCalculator {
     required double marketPrice,
     required double volume,
     required double feePerHundred,
-  }) {
-    return grossPnl(
-          isShort: isShort,
-          entryPrice: entryPrice,
-          marketPrice: marketPrice,
-          volume: volume,
-        ) -
-        fee(volume: volume, feePerHundred: feePerHundred);
-  }
+  }) => PnlMath.netPnl(
+        entryPrice: entryPrice ?? 0,
+        price: marketPrice,
+        volume: volume,
+        isShort: isShort,
+        feePerHundred: feePerHundred,
+      );
 
   static double pnlPercentOfVolume({
     required double netPnl,

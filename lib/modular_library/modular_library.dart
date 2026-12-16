@@ -68,6 +68,7 @@ export 'modules/charts/technical/screens/technical_chart_page.dart';
 export 'modules/project_address_book/data/project_address_book_data.dart';
 export 'modules/project_address_book/repositories/project_address_book_repository.dart';
 export 'modules/project_address_book/screens/project_address_book_page.dart';
+export 'shared/finance/pnl_math.dart';
 export 'shared/financial_calculations/account_balance.dart';
 export 'shared/financial_calculations/floating_pnl.dart';
 export 'shared/financial_calculations/realized_pnl.dart';

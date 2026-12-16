@@ -1,3 +1,5 @@
+import 'package:portfo_azar/modular_library/shared/finance/pnl_math.dart';
+
 /// محاسبه مستقل سود و زیان شناور؛ قیمت لحظه‌ای از بیرون تزریق می‌شود.
 class FloatingPnlCalculator {
   static double netPnl({
@@ -8,11 +10,12 @@ class FloatingPnlCalculator {
     required double feePerHundred,
   }) {
     if (entryPrice <= 0 || marketPrice <= 0 || volume <= 0) return 0;
-    final change = isShort
-        ? (entryPrice - marketPrice) / entryPrice
-        : (marketPrice - entryPrice) / entryPrice;
-    final gross = volume * change;
-    final fee = feePerHundred > 0 ? (volume / 100) * feePerHundred : 0.0;
-    return gross - fee;
+    return PnlMath.netPnl(
+      entryPrice: entryPrice,
+      price: marketPrice,
+      volume: volume,
+      isShort: isShort,
+      feePerHundred: feePerHundred,
+    );
   }
 }

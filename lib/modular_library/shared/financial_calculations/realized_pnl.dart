@@ -1,3 +1,5 @@
+import 'package:portfo_azar/modular_library/shared/finance/pnl_math.dart';
+
 /// محاسبه مستقل سود و زیان تحقق‌یافته؛ بدون وابستگی به مدل، دیتابیس یا UI.
 class RealizedPnlCalculator {
   static double netPnl({
@@ -8,11 +10,12 @@ class RealizedPnlCalculator {
     required double feePerHundred,
   }) {
     if (entryPrice <= 0 || exitPrice <= 0 || volume <= 0) return 0;
-    final change = isShort
-        ? (entryPrice - exitPrice) / entryPrice
-        : (exitPrice - entryPrice) / entryPrice;
-    final gross = volume * change;
-    final fee = feePerHundred > 0 ? (volume / 100) * feePerHundred : 0.0;
-    return gross - fee;
+    return PnlMath.netPnl(
+      entryPrice: entryPrice,
+      price: exitPrice,
+      volume: volume,
+      isShort: isShort,
+      feePerHundred: feePerHundred,
+    );
   }
 }
