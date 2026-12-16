@@ -1,19 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
 import '../../../core/market_data/market_data_service.dart';
 import '../../../core/number_formatting/number_format_settings.dart';
 import '../../../core/typography/app_numeric_text.dart';
 import '../repositories/profit_loss_repository.dart';
 
-class ProfitLossPage extends StatefulWidget {
-  const ProfitLossPage({super.key});
+/// Embedded profit/loss report used at the bottom of AccountPerformancePage.
+class ProfitLossReportSection extends StatefulWidget {
+  const ProfitLossReportSection({super.key});
 
   @override
-  State<ProfitLossPage> createState() => _ProfitLossPageState();
+  ProfitLossReportSectionState createState() =>
+      ProfitLossReportSectionState();
 }
 
-class _ProfitLossPageState extends State<ProfitLossPage> {
+class ProfitLossReportSectionState extends State<ProfitLossReportSection> {
   final _repository = ProfitLossRepository();
   Map<String, Object?> _summary = {};
   bool _loading = true;
@@ -46,6 +49,8 @@ class _ProfitLossPageState extends State<ProfitLossPage> {
     });
   }
 
+  Future<void> reload({bool showLoading = false}) => _load(showLoading: showLoading);
+
   Future<void> _load({bool showLoading = true}) async {
     if (_refreshing) {
       _refreshAgain = true;
@@ -71,8 +76,10 @@ class _ProfitLossPageState extends State<ProfitLossPage> {
       if (_refreshAgain && mounted) {
         _refreshAgain = false;
         _refreshTimer?.cancel();
-        _refreshTimer = Timer(const Duration(milliseconds: 250),
-            () => _load(showLoading: false));
+        _refreshTimer = Timer(
+          const Duration(milliseconds: 250),
+          () => _load(showLoading: false),
+        );
       }
     }
   }
@@ -126,62 +133,67 @@ class _ProfitLossPageState extends State<ProfitLossPage> {
   List<String> get _missingSymbols =>
       (_summary['missing_symbols'] as List?)
           ?.map((value) => value.toString())
-          .toList() ?? const [];
+          .toList() ??
+      const [];
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text('مدیریت سود و زیان'),
-          actions: [
-            IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : RefreshIndicator(
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    _period('عملکرد امروز', 'today'),
-                    _period('عملکرد هفته جاری', 'week'),
-                    _period('عملکرد ماه جاری', 'month'),
-                    _period('عملکرد کل حساب', 'total'),
-                    Card(
-                      child: Column(
-                        children: [
-                          ListTile(
-                            title: const Text('تعداد معاملات بسته‌شده'),
-                            trailing: AppNumericText(_value('closed_trade_count').toStringAsFixed(0)),
-                          ),
-                          ListTile(
-                            title: const Text('تعداد معاملات باز'),
-                            trailing: AppNumericText(_value('open_trade_count').toStringAsFixed(0)),
-                          ),
-                          ListTile(
-                            title: const Text('معاملات باز دارای قیمت زنده'),
-                            trailing: AppNumericText('${_value('priced_open_trade_count').toStringAsFixed(0)} از ${_value('open_trade_count').toStringAsFixed(0)}'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_missingSymbols.isNotEmpty)
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.warning_amber_outlined),
-                          title: const Text('محاسبه شناور ناقص است'),
-                          subtitle: Text('قیمت این نمادها موجود نیست: ${_missingSymbols.join(', ')}'),
-                        ),
-                      ),
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'سود معاملات بسته بر اساس زمان خروج و سود/زیان شناور معاملات باز بر اساس زمان ورود همان معامله در بازه‌های زمانی منظور می‌شود.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _period('عملکرد امروز', 'today'),
+        _period('عملکرد هفته جاری', 'week'),
+        _period('عملکرد ماه جاری', 'month'),
+        _period('عملکرد کل حساب', 'total'),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                title: const Text('تعداد معاملات بسته‌شده'),
+                trailing: AppNumericText(
+                  _value('closed_trade_count').toStringAsFixed(0),
                 ),
               ),
-      );
+              ListTile(
+                title: const Text('تعداد معاملات باز'),
+                trailing: AppNumericText(
+                  _value('open_trade_count').toStringAsFixed(0),
+                ),
+              ),
+              ListTile(
+                title: const Text('معاملات باز دارای قیمت زنده'),
+                trailing: AppNumericText(
+                  '${_value('priced_open_trade_count').toStringAsFixed(0)} از ${_value('open_trade_count').toStringAsFixed(0)}',
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_missingSymbols.isNotEmpty)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.warning_amber_outlined),
+              title: const Text('محاسبه شناور ناقص است'),
+              subtitle: Text(
+                'قیمت این نمادها موجود نیست: ${_missingSymbols.join(', ')}',
+              ),
+            ),
+          ),
+        const Padding(
+          padding: EdgeInsets.only(top: 8, bottom: 12),
+          child: Text(
+            'سود معاملات بسته بر اساس زمان خروج و سود/زیان شناور معاملات باز بر اساس زمان ورود همان معامله در بازه‌های زمانی منظور می‌شود.',
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
 }
