@@ -1,7 +1,7 @@
 import 'package:sqflite/sqflite.dart';
-import '../models/trade.dart';
+import 'package:portfo_azar/modular_library/modules/trading/models/trade.dart';
 import 'trade_pnl_history_repository.dart';
-import '../../../database/app_database.dart';
+import 'package:portfo_azar/database/app_database.dart';
 
 class TradeRepository {
   final AppDatabase _database;
