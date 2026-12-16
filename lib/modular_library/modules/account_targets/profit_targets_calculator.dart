@@ -1,4 +1,3 @@
-/// محاسبات مستقل اهداف سود حساب و معامله.
 class ProfitTargetsCalculator {
   static double targetAmount({required double initialBalance, required double targetPercent}) {
     if (!initialBalance.isFinite || !targetPercent.isFinite || initialBalance <= 0 || targetPercent <= 0) return 0;
