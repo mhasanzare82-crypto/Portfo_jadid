@@ -18,7 +18,7 @@ each module has been reviewed and the integration plan is explicit.
 | account_management/repositories/capital_management_repository.dart | modules/capital/repositories | Capital summary and live-price completeness |
 | account_management/repositories/profit_loss_repository.dart | modules/profit_loss/repositories | Periodic realized/floating PnL report |
 | account_management/repositories/profit_targets_repository.dart | modules/account_targets/repositories | Target progress and persistence |
-| trade_management/calculators/pnl_calculator.dart | modules/trading/calculators | Position PnL, risk, reward and R:R |
+| trade_management/calculators/pnl_calculator.dart | modules/trading/calculators | Position PnL adapter, risk, reward and R:R |
 | trade_management/models/* | modules/trading/models | Trade, custom-field and experience models |
 | trade_management/repositories/* | modules/trading/repositories | Trade, notes, custom fields, experiences and PnL history |
 | market/models/* | modules/market/models | Market quote and LBank ticker models |
@@ -26,6 +26,17 @@ each module has been reviewed and the integration plan is explicit.
 | market/services/* | modules/market/services | Market gateway and LBank market service |
 | lbankchartfutures/models/* | modules/charts/lbank/models | Chart drawing and Fibonacci models |
 | lbankchartfutures/services/* | modules/charts/lbank/services | Drawing persistence, Fibonacci profiles and K-line service |
+
+## Shared financial calculations
+
+The independent calculation layer is in `shared/financial_calculations`:
+
+- `realized_pnl.dart`: realized PnL from entry/exit prices and fee inputs.
+- `floating_pnl.dart`: mark-to-market PnL from entry/current prices and fee inputs.
+- `account_balance.dart`: combines initial capital, realized PnL and floating PnL.
+- `trade_calculator.dart`: gross/net PnL, fees, ROI, risk, reward and risk/reward calculations.
+
+The existing module calculators are compatibility adapters. They preserve their existing method signatures and persisted-value behavior while delegating the base formulas to these independent classes. Dedicated unit tests live under `test/modular_library/shared/financial_calculations`.
 
 ## Shared dependencies
 
