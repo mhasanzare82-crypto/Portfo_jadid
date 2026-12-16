@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../core/number_formatting/number_format_settings.dart';
-import '../../../core/visual_settings/visual_settings.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/visual_settings/visual_settings.dart';
 import 'typography_settings_page.dart';
 import '../../project_address_book/screens/project_address_book_page.dart';
-import '../../../features/market/screens/market_data_gateway_page.dart';
+import 'package:portfo_azar/modular_library/modules/market/screens/market_data_gateway_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});

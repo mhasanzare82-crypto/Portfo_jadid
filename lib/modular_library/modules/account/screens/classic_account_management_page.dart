@@ -3,9 +3,9 @@ import 'account_management_hub_page.dart';
 import 'account_overview_card.dart';
 import 'markets_management_page.dart';
 import 'settings_page.dart';
-import '../../../features/trade_management/screens/trade_management_page.dart';
-import '../../technical_chart/screens/technical_chart_page.dart';
-import '../../lbankchartfutures/screens/lbank_chart_futures_page.dart';
+import 'package:portfo_azar/modular_library/modules/trading/screens/trade_management_page.dart';
+import 'package:portfo_azar/modular_library/modules/charts/technical/screens/technical_chart_page.dart';
+import 'package:portfo_azar/modular_library/modules/charts/lbank/screens/lbank_chart_futures_page.dart';
 
 class ClassicAccountManagementPage extends StatelessWidget {
   const ClassicAccountManagementPage({super.key});

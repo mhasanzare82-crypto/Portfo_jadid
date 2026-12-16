@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../../core/market_data/market_data_service.dart';
-import '../../../core/number_formatting/number_format_settings.dart';
-import '../../../core/typography/app_numeric_text.dart';
-import '../repositories/capital_management_repository.dart';
+import 'package:portfo_azar/modular_library/shared/market_data/market_data_service.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/typography/app_numeric_text.dart';
+import 'package:portfo_azar/modular_library/modules/capital/repositories/capital_management_repository.dart';
 
 class CapitalManagementPage extends StatefulWidget {
   const CapitalManagementPage({super.key});
