@@ -2,7 +2,7 @@
 
 import 'package:sqflite/sqflite.dart';
 
-import '../../../database/app_database.dart';
+import 'package:portfo_azar/database/app_database.dart';
 
 class NoteSubjectRepository {
   NoteSubjectRepository._internal();
