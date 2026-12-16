@@ -22,11 +22,11 @@ Future<void> main() async {
   await TypographySettings.instance.load();
   unawaited(MarketDataGateway.instance.initialize());
   unawaited(MarketDataService.instance.initialize());
-  runApp(const PortfoAzarApp());
+  runApp(const PortfoAsliApp());
 }
 
-class PortfoAzarApp extends StatelessWidget {
-  const PortfoAzarApp({super.key});
+class PortfoAsliApp extends StatelessWidget {
+  const PortfoAsliApp({super.key});
 
   ThemeData _classicTheme() => ThemeData(
     colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF246BFD)),
