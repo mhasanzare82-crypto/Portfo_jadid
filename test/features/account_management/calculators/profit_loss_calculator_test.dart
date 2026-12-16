@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:portfo_azar/features/account_management/calculators/profit_loss_calculator.dart';
+import 'package:portfo_azar/modular_library/modules/profit_loss/profit_loss_calculator.dart';
 
 void main() {
   group('ProfitLossCalculator.netPnl', () {

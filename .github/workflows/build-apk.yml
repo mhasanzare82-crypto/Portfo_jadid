@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/modular-library-architecture
       - feature/account-management-integrated
       - feature/trade-management-complete
       - feature/lbank-futures-market-cache

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:portfo_azar/features/account_management/calculators/profit_targets_calculator.dart';
+import 'package:portfo_azar/modular_library/modules/account_targets/profit_targets_calculator.dart';
 
 void main() {
   group('ProfitTargetsCalculator', () {
@@ -26,9 +26,10 @@ void main() {
         'fee_per_hundred': 1,
       }, 90), 9);
     });
-    test('returns zero for invalid live market price', () {
+    test('returns zero for invalid live market price even when a fee is configured', () {
       expect(ProfitTargetsCalculator.openTradePnl({
         'trade_direction': 'long', 'entry_price': 100, 'volume_amount': 100,
+        'fee_per_hundred': 1,
       }, 0), 0);
     });
     test('recalculates long and short PnL when persisted value is zero', () {
