@@ -59,7 +59,7 @@ jobs:
               cp android/app/src/main/AndroidManifest.xml /tmp/PortfoAndroidManifest.xml
             fi
             rm -rf android
-            flutter create --platforms=android --project-name portfo_azar .
+            flutter create --platforms=android --project-name portfo_asli .
             if [ -f /tmp/PortfoAndroidManifest.xml ]; then
               cp /tmp/PortfoAndroidManifest.xml android/app/src/main/AndroidManifest.xml
             fi
@@ -120,7 +120,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Portfo-jadid-lbank-price-apk-v2
+          name: Portfo-asli-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
