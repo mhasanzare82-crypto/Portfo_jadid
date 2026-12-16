@@ -1,6 +1,6 @@
-import '../../../core/market_data/market_data_service.dart';
-import '../../../database/app_database.dart';
-import '../calculators/profit_targets_calculator.dart';
+import 'package:portfo_azar/core/market_data/market_data_service.dart';
+import 'package:portfo_azar/database/app_database.dart';
+import 'package:portfo_azar/modular_library/modules/account_targets/profit_targets_calculator.dart';
 
 /// Target progress includes closed-trade realized PnL and current floating
 /// PnL for open trades. Open PnL is assigned to the trade's entry period.
