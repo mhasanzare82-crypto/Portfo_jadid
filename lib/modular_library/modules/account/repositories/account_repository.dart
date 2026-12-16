@@ -1,4 +1,4 @@
-import '../../../database/app_database.dart';
+import 'package:portfo_azar/database/app_database.dart';
 class AccountRepository {
   Future<Map<String, double>> getAccountSummary() async {
     final db = await AppDatabase.instance.database;
