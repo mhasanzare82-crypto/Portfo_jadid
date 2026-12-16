@@ -1,9 +1,6 @@
 import 'package:portfo_azar/modular_library/shared/financial_calculations/floating_pnl.dart';
 import 'package:portfo_azar/modular_library/shared/financial_calculations/realized_pnl.dart';
 
-import 'package:portfo_azar/modular_library/shared/financial_calculations/floating_pnl.dart';
-import 'package:portfo_azar/modular_library/shared/financial_calculations/realized_pnl.dart';
-
 class ProfitTargetsCalculator {
   static double targetAmount({
     required double initialBalance,
