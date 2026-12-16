@@ -1,8 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/typography/app_numeric_text.dart';
-import '../../../core/typography/typography_settings.dart';
+import 'package:portfo_azar/modular_library/shared/typography/app_numeric_text.dart';
+import 'package:portfo_azar/modular_library/shared/typography/typography_settings.dart';
 
 class TypographySettingsPage extends StatefulWidget {
   const TypographySettingsPage({super.key});

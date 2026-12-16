@@ -1,5 +1,5 @@
-import '../../../core/number_formatting/number_format_settings.dart';
-import '../../../core/typography/app_numeric_text.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/typography/app_numeric_text.dart';
 import 'package:flutter/material.dart';
 
 import '../models/lbank_ticker.dart';

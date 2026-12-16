@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
 import '../services/market_data_gateway.dart';
 import 'market_source_diagnostics_page.dart';
 

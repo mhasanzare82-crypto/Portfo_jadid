@@ -1,6 +1,6 @@
-import '../../../core/number_formatting/number_format_settings.dart';
+import 'package:portfo_azar/modular_library/shared/number_formatting/number_format_settings.dart';
 import 'package:flutter/material.dart';
-import '../repositories/profit_targets_repository.dart';
+import 'package:portfo_azar/modular_library/modules/account_targets/repositories/profit_targets_repository.dart';
 
 class TargetManagementPage extends StatefulWidget {
   const TargetManagementPage({super.key});
