@@ -607,7 +607,7 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
                 final width = math.max(
                   constraints.maxWidth,
                   state.candles.length * 22.0 + 8,
-                );
+                ).toDouble();
                 return SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   reverse: false,
@@ -756,8 +756,8 @@ class _CandlesPainter extends CustomPainter {
     var minPrice = candles.first.low;
     var maxPrice = candles.first.high;
     for (final candle in candles) {
-      minPrice = math.min(minPrice, candle.low);
-      maxPrice = math.max(maxPrice, candle.high);
+      minPrice = math.min(minPrice, candle.low).toDouble();
+      maxPrice = math.max(maxPrice, candle.high).toDouble();
     }
     var range = maxPrice - minPrice;
     if (range <= 0) range = math.max(maxPrice.abs() * .001, 0.00000001).toDouble();
@@ -783,8 +783,8 @@ class _CandlesPainter extends CustomPainter {
         Offset(centerX, y(candle.low)),
         wickPaint,
       );
-      final top = math.min(y(candle.open), y(candle.close));
-      final bottom = math.max(y(candle.open), y(candle.close));
+      final top = math.min(y(candle.open), y(candle.close)).toDouble();
+      final bottom = math.max(y(candle.open), y(candle.close)).toDouble();
       final bodyHeight = math.max(1.5, bottom - top).toDouble();
       bodyPaint.color = color;
       canvas.drawRect(
