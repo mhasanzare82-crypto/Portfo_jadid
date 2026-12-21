@@ -79,7 +79,11 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
       final sources = _gateway.providers
           .where((provider) => _exchangeNames.containsKey(provider.id))
           .where((provider) => _gateway.isEnabled(provider.id))
-          .toList();
+          .toList()
+        ..sort((a, b) =>
+            _exchangeNames.keys.toList().indexOf(a.id).compareTo(
+              _exchangeNames.keys.toList().indexOf(b.id),
+            ));
       if (!mounted) return;
       setState(() {
         _sources = sources;
