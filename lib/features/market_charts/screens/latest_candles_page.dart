@@ -222,9 +222,8 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
   }
 
   Future<void> _refreshAll({bool silent = false}) async {
-    for (final row in List<_CandleRowConfig>.from(_rows)) {
-      await _refreshRow(row, silent: silent);
-    }
+    final snapshot = List<_CandleRowConfig>.from(_rows);
+    await Future.wait(snapshot.map((row) => _refreshRow(row, silent: silent)));
   }
 
   Future<void> _refreshRow(_CandleRowConfig row, {bool silent = false}) async {
@@ -291,6 +290,44 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     setState(() => _rows = [..._rows, row]);
     await _saveRows();
     await _refreshRow(row);
+  }
+
+  Future<void> _chooseCustomCount(_CandleRowConfig row) async {
+    final controller = TextEditingController(text: row.count.toString());
+    final value = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تعداد کندل‌ها'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(
+            hintText: 'مثلاً ۳۰',
+            helperText: 'عدد بین ۱ تا ۵۰۰',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = int.tryParse(controller.text.trim());
+              if (parsed == null || parsed < 1 || parsed > 500) return;
+              Navigator.pop(dialogContext, parsed);
+            },
+            child: const Text('تأیید'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value != null && mounted) {
+      await _updateRow(row.copyWith(count: value));
+    }
   }
 
   Future<void> _removeRow(_CandleRowConfig row) async {
@@ -393,7 +430,9 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     final supported = _sourceTimeframes[sourceId]!;
     final updated = row.copyWith(
       sourceId: sourceId,
-      marketType: _futureSources.contains(sourceId) ? row.marketType : 'spot',
+      marketType: sourceId == 'lbank'
+          ? 'futures'
+          : (_futureSources.contains(sourceId) ? row.marketType : 'spot'),
       interval: supported.contains(row.interval) ? row.interval : supported.first,
       symbol: 'BTCUSDT',
     );
@@ -477,10 +516,14 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
                   decoration: const InputDecoration(
                     labelText: 'بازار', border: OutlineInputBorder(), isDense: true,
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'spot', child: Text('اسپات')),
-                    DropdownMenuItem(value: 'futures', child: Text('فیوچرز')),
-                  ],
+                  items: row.sourceId == 'lbank'
+                      ? const [
+                          DropdownMenuItem(value: 'futures', child: Text('فیوچرز')),
+                        ]
+                      : const [
+                          DropdownMenuItem(value: 'spot', child: Text('اسپات')),
+                          DropdownMenuItem(value: 'futures', child: Text('فیوچرز')),
+                        ],
                   onChanged: (value) {
                     if (value != null) {
                       _updateRow(row.copyWith(marketType: value, symbol: 'BTCUSDT'));
@@ -520,17 +563,25 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
             const SizedBox(width: 8),
             Expanded(
               child: DropdownButtonFormField<int>(
-                value: _counts.contains(row.count) ? row.count : null,
+                value: _counts.contains(row.count) ? row.count : 0,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'تعداد کندل', border: OutlineInputBorder(), isDense: true,
                 ),
                 hint: Text('${row.count}'),
-                items: _counts.map((count) => DropdownMenuItem(
-                  value: count, child: Text('$count'),
-                )).toList(),
+                items: [
+                  ..._counts.map((count) => DropdownMenuItem(
+                    value: count, child: Text('$count'),
+                  )),
+                  const DropdownMenuItem(value: 0, child: Text('تعداد دلخواه')),
+                ],
                 onChanged: (value) {
-                  if (value != null) _updateRow(row.copyWith(count: value));
+                  if (value == null) return;
+                  if (value == 0) {
+                    _chooseCustomCount(row);
+                  } else {
+                    _updateRow(row.copyWith(count: value));
+                  }
                 },
               ),
             ),
@@ -639,7 +690,7 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
         actions: [
           IconButton(
             tooltip: 'به‌روزرسانی همه ردیف‌ها',
-            onPressed: _refreshAll,
+            onPressed: () => _refreshAll(),
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -708,13 +759,13 @@ class _CandlesPainter extends CustomPainter {
       maxPrice = math.max(maxPrice, candle.high);
     }
     var range = maxPrice - minPrice;
-    if (range <= 0) range = math.max(maxPrice.abs() * .001, 0.00000001);
+    if (range <= 0) range = math.max(maxPrice.abs() * .001, 0.00000001).toDouble();
     final padding = size.height * .12;
     final usableHeight = size.height - padding * 2;
     double y(double price) =>
         padding + (maxPrice - price) / range * usableHeight;
     final slot = size.width / candles.length;
-    final bodyWidth = math.min(12.0, slot * .62);
+    final bodyWidth = math.min(12.0, slot * .62).toDouble();
     final wickPaint = Paint()
       ..strokeWidth = 1.4
       ..strokeCap = StrokeCap.round;
@@ -733,7 +784,7 @@ class _CandlesPainter extends CustomPainter {
       );
       final top = math.min(y(candle.open), y(candle.close));
       final bottom = math.max(y(candle.open), y(candle.close));
-      final bodyHeight = math.max(1.5, bottom - top);
+      final bodyHeight = math.max(1.5, bottom - top).toDouble();
       bodyPaint.color = color;
       canvas.drawRect(
         Rect.fromLTWH(
