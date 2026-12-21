@@ -336,7 +336,491 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
   String _formatNumber(double value) {
     if (value == 0) return '0';
     final digits = value.abs() >= 1000 ? 2 : (value.abs() >= 1 ? 4 : 8);
-    return value.toStringAsFixed(digits).replaceFirst(RegExp(r'\.?0+$'), '');
+    return value.toStringAsFixed(digits)
+        .replaceFirst(RegExp(r'(\.\d*?)0+
+  }
+
+  String _formatTime(DateTime value) {
+    final local = value.toLocal();
+    String two(int number) => number.toString().padLeft(2, '0');
+    return '${local.year}/${two(local.month)}/${two(local.day)}  ${two(local.hour)}:${two(local.minute)}';
+  }
+
+  Widget _buildCandleCard(String interval, String label) {
+    final state = _candleStates[interval] ?? const _CandleState(loading: true);
+    final candle = state.candle;
+    final rising = candle != null && candle.close >= candle.open;
+    final forming = candle != null &&
+        DateTime.now().toUtc().isBefore(
+          candle.time.add(Duration(seconds: _intervalSeconds(interval))),
+        );
+    final directionColor = rising ? Colors.green : Colors.red;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(label,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                if (state.loading)
+                  const SizedBox(
+                    width: 16, height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else if (state.error != null)
+                  const Icon(Icons.error_outline, color: Colors.orange, size: 18)
+                else if (candle != null)
+                  Text(
+                    forming ? 'در حال تشکیل' : 'بسته‌شده',
+                    style: TextStyle(
+                      color: forming ? Colors.orange : directionColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+            if (state.error != null) ...[
+              const SizedBox(height: 8),
+              Text(state.error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  maxLines: 3, overflow: TextOverflow.ellipsis),
+            ] else if (candle != null) ...[
+              const SizedBox(height: 8),
+              Text('شروع کندل: ${_formatTime(candle.time)}',
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _valueColumn('Open', candle.open),
+                  _valueColumn('High', candle.high),
+                  _valueColumn('Low', candle.low),
+                  _valueColumn('Close', candle.close, color: directionColor),
+                  _valueColumn('Volume', candle.volume),
+                ],
+              ),
+            ] else if (state.loading) ...[
+              const SizedBox(height: 8),
+              const Text('در حال دریافت آخرین کندل...'),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _valueColumn(String label, double value, {Color? color}) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: 4),
+        Text(
+          _formatNumber(value),
+          textDirection: TextDirection.ltr,
+          style: TextStyle(fontWeight: FontWeight.w700, color: color, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    _searchController.dispose();
+    _candleService.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_initializing) {
+      return const Scaffold(
+        appBar: AppBar(title: Text('آخرین کندل‌ها')),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('آخرین کندل‌ها'),
+        actions: [
+          IconButton(
+            tooltip: 'به‌روزرسانی',
+            onPressed: () => _loadLatestCandles(),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          if (_sources.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('هیچ‌کدام از اتصال‌های پشتیبانی‌شده صرافی فعال نیستند.'),
+              ),
+            )
+          else ...[
+            DropdownButtonFormField<String>(
+              value: _sourceId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'منبع صرافی',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: _sources.map((source) => DropdownMenuItem(
+                value: source.id,
+                child: Text(source.name),
+              )).toList(),
+              onChanged: _selectSource,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _marketType,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'نوع بازار',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: 'spot', child: Text('اسپات')),
+                      if (_supportsFutures)
+                        const DropdownMenuItem(value: 'futures', child: Text('فیوچرز')),
+                    ],
+                    onChanged: _supportsFutures ? _selectMarketType : null,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _loadingSymbols || _availableQuotes.isEmpty
+                        ? null : _chooseAsset,
+                    icon: const Icon(Icons.search),
+                    label: Text(
+                      _selectedQuote?.symbol ?? (_loadingSymbols ? 'در حال دریافت...' : 'انتخاب دارایی'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_sourceError != null) ...[
+              const SizedBox(height: 8),
+              Text(_sourceError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+            if (_loadingSymbols) const LinearProgressIndicator(minHeight: 2),
+            const SizedBox(height: 14),
+            const Text('تایم‌فریم‌ها',
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              children: _timeframes.entries.where((entry) => _supportedTimeframes.contains(entry.value)).map((entry) => FilterChip(
+                label: Text(entry.key),
+                selected: _selectedTimeframes.contains(entry.value),
+                onSelected: (selected) =>
+                    _toggleTimeframe(entry.value, selected),
+              )).toList(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('آخرین کندل هر تایم‌فریم',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                if (_lastUpdated != null)
+                  Text(
+                    'دریافت: ${_formatTime(_lastUpdated!)}',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_selectedQuote == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('ابتدا یک دارایی انتخاب کن.')),
+              )
+            else if (_selectedTimeframes.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('حداقل یک تایم‌فریم انتخاب کن.')),
+              )
+            else
+              ..._timeframes.entries
+                  .where((entry) => _supportedTimeframes.contains(entry.value) && _selectedTimeframes.contains(entry.value))
+                  .map((entry) => _buildCandleCard(entry.value, entry.key)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CandleState {
+  final MarketCandle? candle;
+  final String? error;
+  final bool loading;
+
+  const _CandleState({this.candle, this.error, this.loading = false});
+}
+), r'$1')
+        .replaceFirst(RegExp(r'\.
+  }
+
+  String _formatTime(DateTime value) {
+    final local = value.toLocal();
+    String two(int number) => number.toString().padLeft(2, '0');
+    return '${local.year}/${two(local.month)}/${two(local.day)}  ${two(local.hour)}:${two(local.minute)}';
+  }
+
+  Widget _buildCandleCard(String interval, String label) {
+    final state = _candleStates[interval] ?? const _CandleState(loading: true);
+    final candle = state.candle;
+    final rising = candle != null && candle.close >= candle.open;
+    final forming = candle != null &&
+        DateTime.now().toUtc().isBefore(
+          candle.time.add(Duration(seconds: _intervalSeconds(interval))),
+        );
+    final directionColor = rising ? Colors.green : Colors.red;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(label,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                if (state.loading)
+                  const SizedBox(
+                    width: 16, height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else if (state.error != null)
+                  const Icon(Icons.error_outline, color: Colors.orange, size: 18)
+                else if (candle != null)
+                  Text(
+                    forming ? 'در حال تشکیل' : 'بسته‌شده',
+                    style: TextStyle(
+                      color: forming ? Colors.orange : directionColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+            if (state.error != null) ...[
+              const SizedBox(height: 8),
+              Text(state.error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  maxLines: 3, overflow: TextOverflow.ellipsis),
+            ] else if (candle != null) ...[
+              const SizedBox(height: 8),
+              Text('شروع کندل: ${_formatTime(candle.time)}',
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _valueColumn('Open', candle.open),
+                  _valueColumn('High', candle.high),
+                  _valueColumn('Low', candle.low),
+                  _valueColumn('Close', candle.close, color: directionColor),
+                  _valueColumn('Volume', candle.volume),
+                ],
+              ),
+            ] else if (state.loading) ...[
+              const SizedBox(height: 8),
+              const Text('در حال دریافت آخرین کندل...'),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _valueColumn(String label, double value, {Color? color}) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: 4),
+        Text(
+          _formatNumber(value),
+          textDirection: TextDirection.ltr,
+          style: TextStyle(fontWeight: FontWeight.w700, color: color, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    _searchController.dispose();
+    _candleService.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_initializing) {
+      return const Scaffold(
+        appBar: AppBar(title: Text('آخرین کندل‌ها')),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('آخرین کندل‌ها'),
+        actions: [
+          IconButton(
+            tooltip: 'به‌روزرسانی',
+            onPressed: () => _loadLatestCandles(),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          if (_sources.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('هیچ‌کدام از اتصال‌های پشتیبانی‌شده صرافی فعال نیستند.'),
+              ),
+            )
+          else ...[
+            DropdownButtonFormField<String>(
+              value: _sourceId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'منبع صرافی',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: _sources.map((source) => DropdownMenuItem(
+                value: source.id,
+                child: Text(source.name),
+              )).toList(),
+              onChanged: _selectSource,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _marketType,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'نوع بازار',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: 'spot', child: Text('اسپات')),
+                      if (_supportsFutures)
+                        const DropdownMenuItem(value: 'futures', child: Text('فیوچرز')),
+                    ],
+                    onChanged: _supportsFutures ? _selectMarketType : null,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _loadingSymbols || _availableQuotes.isEmpty
+                        ? null : _chooseAsset,
+                    icon: const Icon(Icons.search),
+                    label: Text(
+                      _selectedQuote?.symbol ?? (_loadingSymbols ? 'در حال دریافت...' : 'انتخاب دارایی'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_sourceError != null) ...[
+              const SizedBox(height: 8),
+              Text(_sourceError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+            if (_loadingSymbols) const LinearProgressIndicator(minHeight: 2),
+            const SizedBox(height: 14),
+            const Text('تایم‌فریم‌ها',
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              children: _timeframes.entries.where((entry) => _supportedTimeframes.contains(entry.value)).map((entry) => FilterChip(
+                label: Text(entry.key),
+                selected: _selectedTimeframes.contains(entry.value),
+                onSelected: (selected) =>
+                    _toggleTimeframe(entry.value, selected),
+              )).toList(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('آخرین کندل هر تایم‌فریم',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                if (_lastUpdated != null)
+                  Text(
+                    'دریافت: ${_formatTime(_lastUpdated!)}',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_selectedQuote == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('ابتدا یک دارایی انتخاب کن.')),
+              )
+            else if (_selectedTimeframes.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('حداقل یک تایم‌فریم انتخاب کن.')),
+              )
+            else
+              ..._timeframes.entries
+                  .where((entry) => _supportedTimeframes.contains(entry.value) && _selectedTimeframes.contains(entry.value))
+                  .map((entry) => _buildCandleCard(entry.value, entry.key)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CandleState {
+  final MarketCandle? candle;
+  final String? error;
+  final bool loading;
+
+  const _CandleState({this.candle, this.error, this.loading = false});
+}
+), '');
   }
 
   String _formatTime(DateTime value) {
