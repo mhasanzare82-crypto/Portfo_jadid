@@ -1,12 +1,80 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
 
+import '../../../database/app_database.dart';
 import '../../../features/market/models/market_quote.dart';
 import '../../../features/market/providers/market_provider_adapters.dart';
 import '../../../features/market/services/market_data_gateway.dart';
 import '../models/market_candle.dart';
 import '../services/market_candle_service.dart';
+
+class _CandleRowConfig {
+  const _CandleRowConfig({
+    required this.id,
+    required this.sourceId,
+    required this.marketType,
+    required this.symbol,
+    required this.interval,
+    required this.count,
+  });
+
+  final String id;
+  final String sourceId;
+  final String marketType;
+  final String symbol;
+  final String interval;
+  final int count;
+
+  _CandleRowConfig copyWith({
+    String? sourceId,
+    String? marketType,
+    String? symbol,
+    String? interval,
+    int? count,
+  }) => _CandleRowConfig(
+    id: id,
+    sourceId: sourceId ?? this.sourceId,
+    marketType: marketType ?? this.marketType,
+    symbol: symbol ?? this.symbol,
+    interval: interval ?? this.interval,
+    count: count ?? this.count,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'sourceId': sourceId,
+    'marketType': marketType,
+    'symbol': symbol,
+    'interval': interval,
+    'count': count,
+  };
+
+  factory _CandleRowConfig.fromJson(Map value) => _CandleRowConfig(
+    id: value['id']?.toString() ?? DateTime.now().microsecondsSinceEpoch.toString(),
+    sourceId: value['sourceId']?.toString() ?? 'binance',
+    marketType: value['marketType']?.toString() ?? 'spot',
+    symbol: value['symbol']?.toString() ?? 'BTCUSDT',
+    interval: value['interval']?.toString() ?? '15m',
+    count: (value['count'] as num?)?.toInt() ?? 10,
+  );
+}
+
+class _CandleRowState {
+  const _CandleRowState({
+    this.candles = const [],
+    this.loading = false,
+    this.error,
+    this.updatedAt,
+  });
+  final List<MarketCandle> candles;
+  final bool loading;
+  final String? error;
+  final DateTime? updatedAt;
+}
 
 class LatestCandlesPage extends StatefulWidget {
   const LatestCandlesPage({super.key});
@@ -16,7 +84,7 @@ class LatestCandlesPage extends StatefulWidget {
 }
 
 class _LatestCandlesPageState extends State<LatestCandlesPage> {
-  static const _exchangeNames = <String, String>{
+  static const _sourceNames = <String, String>{
     'binance': 'Binance',
     'bybit': 'Bybit',
     'okx': 'OKX',
@@ -36,7 +104,6 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     '1 هفته': '1w',
     '1 ماه': '1M',
   };
-  static const _defaultTimeframes = <String>{'15m', '1h', '4h'};
   static const _sourceTimeframes = <String, Set<String>>{
     'binance': {'1m','5m','15m','30m','1h','2h','4h','1d','1w','1M'},
     'bybit': {'1m','5m','15m','30m','1h','2h','4h','1d','1w','1M'},
@@ -45,31 +112,26 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     'kraken': {'1m','5m','15m','30m','1h','4h','1d','1w'},
     'coinbase': {'1m','5m','15m','1h','1d'},
   };
-  static const _futureOnly = <String>{'binance', 'bybit', 'okx', 'lbank'};
+  static const _futureSources = {'binance', 'bybit', 'okx', 'lbank'};
+  static const _counts = [5, 10, 20, 50, 100];
 
   final _gateway = MarketDataGateway.instance;
   final _candleService = MarketCandleService();
-  final _searchController = TextEditingController();
-  Timer? _refreshTimer;
+  final Map<String, _CandleRowState> _states = {};
+  final Map<String, int> _requestTokens = {};
   List<MarketProviderAdapter> _sources = [];
-  String? _sourceId;
-  String _marketType = 'spot';
-  MarketQuote? _selectedQuote;
-  Set<String> _selectedTimeframes = Set<String>.from(_defaultTimeframes);
-  Map<String, _CandleState> _candleStates = {};
+  List<_CandleRowConfig> _rows = [];
+  Timer? _refreshTimer;
   bool _initializing = true;
-  bool _loadingSymbols = false;
-  int _requestToken = 0;
-  DateTime? _lastUpdated;
-  String? _sourceError;
+  String? _initialError;
 
   @override
   void initState() {
     super.initState();
     _initialize();
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 20),
-      (_) => _loadLatestCandles(silent: true),
+      const Duration(seconds: 15),
+      (_) => _refreshAll(silent: true),
     );
   }
 
@@ -77,261 +139,270 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     try {
       await _gateway.initialize(startPolling: false);
       final sources = _gateway.providers
-          .where((provider) => _exchangeNames.containsKey(provider.id))
+          .where((provider) => _sourceNames.containsKey(provider.id))
           .where((provider) => _gateway.isEnabled(provider.id))
           .toList()
-        ..sort((a, b) =>
-            _exchangeNames.keys.toList().indexOf(a.id).compareTo(
-              _exchangeNames.keys.toList().indexOf(b.id),
-            ));
+        ..sort((a, b) => _sourceNames.keys.toList().indexOf(a.id)
+            .compareTo(_sourceNames.keys.toList().indexOf(b.id)));
+      final db = await AppDatabase.instance.database;
+      final saved = await db.query(
+        'app_settings',
+        columns: ['setting_value'],
+        where: 'setting_key = ?',
+        whereArgs: const ['latest_candle_rows_v2'],
+        limit: 1,
+      );
+      var rows = <_CandleRowConfig>[];
+      if (saved.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(saved.first['setting_value'] as String);
+          if (decoded is List) {
+            rows = decoded.whereType<Map>()
+                .map(_CandleRowConfig.fromJson).toList();
+          }
+        } catch (_) {
+          rows = [];
+        }
+      }
+      if (rows.isEmpty && sources.isNotEmpty) {
+        final source = sources.first.id;
+        rows = [
+          _CandleRowConfig(
+            id: DateTime.now().microsecondsSinceEpoch.toString(),
+            sourceId: source,
+            marketType: 'spot',
+            symbol: 'BTCUSDT',
+            interval: '4h',
+            count: 10,
+          ),
+        ];
+      }
+      rows = rows.where((row) => sources.any((s) => s.id == row.sourceId))
+          .map((row) => _normalizeConfig(row, sources)).toList();
       if (!mounted) return;
       setState(() {
         _sources = sources;
-        _sourceId = sources.isEmpty ? null : sources.first.id;
-        _selectedTimeframes = _defaultTimeframes.intersection(
-          _sourceTimeframes[_sourceId] ?? const <String>{},
-        );
-        if (_selectedTimeframes.isEmpty && _sourceId != null) {
-          _selectedTimeframes = {_sourceTimeframes[_sourceId]!.first};
-        }
+        _rows = rows;
         _initializing = false;
       });
-      if (_sourceId != null) {
-        await _loadSymbols();
-      }
+      await _saveRows();
+      await _refreshAll();
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _initializing = false;
-        _sourceError = error.toString();
+        _initialError = error.toString();
       });
     }
   }
 
-  String get _exchange => _exchangeNames[_sourceId] ?? '';
-  bool get _supportsFutures => _futureOnly.contains(_sourceId);
-  Set<String> get _supportedTimeframes =>
-      _sourceTimeframes[_sourceId] ?? const <String>{};
-
-  String _quoteMarketType(MarketQuote quote) {
-    if (quote.providerId == 'lbank') return 'futures';
-    final rawType = quote.raw['marketType']?.toString().toLowerCase();
-    if (rawType == 'futures' || rawType == 'linear' || rawType == 'swap') {
-      return 'futures';
-    }
-    return 'spot';
+  _CandleRowConfig _normalizeConfig(
+    _CandleRowConfig row,
+    List<MarketProviderAdapter> sources,
+  ) {
+    final supported = _sourceTimeframes[row.sourceId] ?? const <String>{'15m'};
+    return row.copyWith(
+      interval: supported.contains(row.interval) ? row.interval : supported.first,
+      marketType: _futureSources.contains(row.sourceId)
+          ? row.marketType : 'spot',
+      count: row.count.clamp(1, 500).toInt(),
+    );
   }
 
-  List<MarketQuote> get _availableQuotes {
-    if (_sourceId == null) return const [];
-    final seen = <String>{};
-    return _gateway.quotesFor(_sourceId!)
-        .where((quote) => _quoteMarketType(quote) == _marketType)
-        .where((quote) => seen.add(quote.symbol))
+  Future<void> _saveRows() async {
+    final db = await AppDatabase.instance.database;
+    await db.insert(
+      'app_settings',
+      {
+        'setting_key': 'latest_candle_rows_v2',
+        'setting_value': jsonEncode(_rows.map((row) => row.toJson()).toList()),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> _refreshAll({bool silent = false}) async {
+    for (final row in List<_CandleRowConfig>.from(_rows)) {
+      await _refreshRow(row, silent: silent);
+    }
+  }
+
+  Future<void> _refreshRow(_CandleRowConfig row, {bool silent = false}) async {
+    final token = (_requestTokens[row.id] ?? 0) + 1;
+    _requestTokens[row.id] = token;
+    if (mounted) {
+      setState(() {
+        _states[row.id] = _CandleRowState(
+          candles: _states[row.id]?.candles ?? const [],
+          loading: !silent,
+        );
+      });
+    }
+    try {
+      final candles = await _candleService.fetchCandles(
+        exchange: _sourceNames[row.sourceId]!,
+        symbol: row.symbol,
+        interval: row.interval,
+        marketType: row.marketType,
+        limit: row.count,
+      );
+      if (!mounted || _requestTokens[row.id] != token ||
+          !_rows.any((item) => item.id == row.id)) return;
+      setState(() {
+        _states[row.id] = _CandleRowState(
+          candles: candles.length > row.count
+              ? candles.sublist(candles.length - row.count)
+              : candles,
+          updatedAt: DateTime.now(),
+        );
+      });
+    } catch (error) {
+      if (!mounted || _requestTokens[row.id] != token) return;
+      setState(() {
+        _states[row.id] = _CandleRowState(
+          candles: _states[row.id]?.candles ?? const [],
+          error: error.toString(),
+          updatedAt: _states[row.id]?.updatedAt,
+        );
+      });
+    }
+  }
+
+  Future<void> _updateRow(_CandleRowConfig updated) async {
+    setState(() {
+      _rows = _rows.map((row) => row.id == updated.id ? updated : row).toList();
+      _states.remove(updated.id);
+    });
+    await _saveRows();
+    await _refreshRow(updated);
+  }
+
+  Future<void> _addRow() async {
+    if (_sources.isEmpty) return;
+    final source = _sources.first.id;
+    final row = _CandleRowConfig(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      sourceId: source,
+      marketType: 'spot',
+      symbol: 'BTCUSDT',
+      interval: '15m',
+      count: 10,
+    );
+    setState(() => _rows = [..._rows, row]);
+    await _saveRows();
+    await _refreshRow(row);
+  }
+
+  Future<void> _removeRow(_CandleRowConfig row) async {
+    setState(() {
+      _rows = _rows.where((item) => item.id != row.id).toList();
+      _states.remove(row.id);
+      _requestTokens[row.id] = (_requestTokens[row.id] ?? 0) + 1;
+    });
+    await _saveRows();
+  }
+
+  Future<void> _moveRow(int index, int offset) async {
+    final target = index + offset;
+    if (target < 0 || target >= _rows.length) return;
+    setState(() {
+      final updated = List<_CandleRowConfig>.from(_rows);
+      final item = updated.removeAt(index);
+      updated.insert(target, item);
+      _rows = updated;
+    });
+    await _saveRows();
+  }
+
+  Future<void> _chooseAsset(_CandleRowConfig row) async {
+    final provider = _sources.where((source) => source.id == row.sourceId);
+    if (provider.isEmpty) return;
+    await _gateway.refreshProvider(row.sourceId);
+    if (!mounted) return;
+    final quotes = _gateway.quotesFor(row.sourceId)
+        .where((quote) => row.marketType == 'futures'
+            ? _isFuturesQuote(quote) : !_isFuturesQuote(quote))
         .toList()
       ..sort((a, b) => a.symbol.compareTo(b.symbol));
-  }
-
-  Future<void> _loadSymbols() async {
-    final sourceId = _sourceId;
-    if (sourceId == null) return;
-    setState(() {
-      _loadingSymbols = true;
-      _sourceError = null;
-      _selectedQuote = null;
-      _candleStates = {};
-      _lastUpdated = null;
-    });
-    try {
-      await _gateway.refreshProvider(sourceId);
-      if (!mounted || sourceId != _sourceId) return;
-      final quotes = _gateway.quotesFor(sourceId);
-      if (quotes.isEmpty) {
-        final error = _gateway.statuses[sourceId]?.error;
-        throw StateError(error ?? 'این صرافی در حال حاضر نمادی برنگرداند.');
-      }
-      final marketTypes = quotes.map(_quoteMarketType).toSet();
-      if (!marketTypes.contains(_marketType)) {
-        _marketType = marketTypes.contains('spot') ? 'spot' : 'futures';
-      }
-      final available = _availableQuotes;
-      setState(() {
-        _selectedQuote = available.isEmpty ? null : available.first;
-        _loadingSymbols = false;
-      });
-      if (_selectedQuote != null) await _loadLatestCandles();
-    } catch (error) {
-      if (!mounted || sourceId != _sourceId) return;
-      setState(() {
-        _loadingSymbols = false;
-        _sourceError = error.toString();
-      });
-    }
-  }
-
-  Future<void> _selectSource(String? value) async {
-    if (value == null || value == _sourceId) return;
-    setState(() {
-      _sourceId = value;
-      _marketType = 'spot';
-      _selectedTimeframes = _defaultTimeframes.intersection(
-        _sourceTimeframes[value] ?? const <String>{},
-      );
-      if (_selectedTimeframes.isEmpty) {
-        _selectedTimeframes = {_sourceTimeframes[value]!.first};
-      }
-      _selectedQuote = null;
-      _candleStates = {};
-    });
-    await _loadSymbols();
-  }
-
-  Future<void> _selectMarketType(String? value) async {
-    if (value == null || value == _marketType) return;
-    setState(() {
-      _marketType = value;
-      _selectedQuote = null;
-      _candleStates = {};
-    });
-    final available = _availableQuotes;
-    setState(() {
-      _selectedQuote = available.isEmpty ? null : available.first;
-    });
-    if (_selectedQuote != null) await _loadLatestCandles();
-  }
-
-  Future<void> _chooseAsset() async {
-    final quotes = _availableQuotes;
-    if (quotes.isEmpty) return;
-    _searchController.clear();
-    final selected = await showModalBottomSheet<MarketQuote>(
+    final controller = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
-          final query = _searchController.text.trim().toUpperCase();
+          final query = controller.text.trim().toUpperCase();
           final filtered = quotes.where((quote) =>
-              quote.symbol.contains(query) ||
-              quote.baseAsset.contains(query) ||
-              quote.quoteAsset.contains(query)).toList();
+            quote.symbol.contains(query) ||
+            quote.baseAsset.contains(query) ||
+            quote.quoteAsset.contains(query)).take(250).toList();
           return SafeArea(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16,
+                16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 12,
               ),
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * .72,
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _searchController,
-                      autofocus: true,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'جستجوی نماد',
-                        prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (_) => setSheetState(() {}),
+                child: Column(children: [
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'جستجوی نماد',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
                     ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: filtered.isEmpty
-                          ? const Center(child: Text('نمادی پیدا نشد.'))
-                          : ListView.builder(
-                              itemCount: filtered.length,
-                              itemBuilder: (context, index) {
-                                final quote = filtered[index];
-                                return ListTile(
-                                  dense: true,
-                                  title: Text(quote.symbol,
-                                      textDirection: TextDirection.ltr),
-                                  subtitle: Text(quote.providerName),
-                                  trailing: _selectedQuote?.symbol == quote.symbol
-                                      ? const Icon(Icons.check)
-                                      : null,
-                                  onTap: () => Navigator.pop(sheetContext, quote),
-                                );
-                              },
+                    onChanged: (_) => setSheetState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: filtered.isEmpty
+                        ? const Center(child: Text('نمادی پیدا نشد.'))
+                        : ListView.builder(
+                            itemCount: filtered.length,
+                            itemBuilder: (_, index) => ListTile(
+                              dense: true,
+                              title: Text(filtered[index].symbol,
+                                  textDirection: TextDirection.ltr),
+                              onTap: () => Navigator.pop(
+                                sheetContext, filtered[index].symbol,
+                              ),
                             ),
-                    ),
-                  ],
-                ),
+                          ),
+                  ),
+                ]),
               ),
             ),
           );
         },
       ),
     );
+    controller.dispose();
     if (selected == null || !mounted) return;
-    setState(() {
-      _selectedQuote = selected;
-      _candleStates = {};
-    });
-    await _loadLatestCandles();
+    await _updateRow(row.copyWith(symbol: selected));
   }
 
-  Future<void> _loadLatestCandles({bool silent = false}) async {
-    final quote = _selectedQuote;
-    final sourceId = _sourceId;
-    if (quote == null || sourceId == null || _selectedTimeframes.isEmpty) return;
-    final token = ++_requestToken;
-    final timeframes = _selectedTimeframes.toList();
-    if (mounted) {
-      setState(() {
-        for (final interval in timeframes) {
-          _candleStates[interval] = const _CandleState(loading: true);
-        }
-      });
-    }
-    final results = await Future.wait(timeframes.map((interval) async {
-      try {
-        final candles = await _candleService.fetchCandles(
-          exchange: _exchange,
-          symbol: quote.symbol,
-          interval: interval,
-          marketType: _marketType,
-          limit: 2,
-        );
-        if (candles.isEmpty) {
-          return MapEntry(interval, const _CandleState(error: 'کندلی دریافت نشد.'));
-        }
-        return MapEntry(interval, _CandleState(candle: candles.last));
-      } catch (error) {
-        return MapEntry(interval, _CandleState(error: error.toString()));
-      }
-    }));
-    if (!mounted || token != _requestToken || sourceId != _sourceId) return;
-    setState(() {
-      _candleStates = Map.fromEntries(results);
-      _lastUpdated = DateTime.now();
-    });
+  bool _isFuturesQuote(MarketQuote quote) {
+    if (quote.providerId == 'lbank') return true;
+    final type = quote.raw['marketType']?.toString().toLowerCase();
+    return type == 'futures' || type == 'linear' || type == 'swap';
   }
 
-  Future<void> _toggleTimeframe(String interval, bool selected) async {
-    setState(() {
-      if (selected) {
-        _selectedTimeframes.add(interval);
-      } else {
-        _selectedTimeframes.remove(interval);
-        _candleStates.remove(interval);
-      }
-    });
-    if (selected) await _loadLatestCandles();
+  Future<void> _selectSource(_CandleRowConfig row, String? sourceId) async {
+    if (sourceId == null || sourceId == row.sourceId) return;
+    final supported = _sourceTimeframes[sourceId]!;
+    final updated = row.copyWith(
+      sourceId: sourceId,
+      marketType: _futureSources.contains(sourceId) ? row.marketType : 'spot',
+      interval: supported.contains(row.interval) ? row.interval : supported.first,
+      symbol: 'BTCUSDT',
+    );
+    await _updateRow(updated);
   }
 
-  int _intervalSeconds(String interval) => const {
-    '1m': 60,
-    '5m': 300,
-    '15m': 900,
-    '30m': 1800,
-    '1h': 3600,
-    '2h': 7200,
-    '4h': 14400,
-    '1d': 86400,
-    '1w': 604800,
-    '1M': 2592000,
-  }[interval] ?? 900;
+  String _timeframeLabel(String interval) => _timeframes.entries
+      .firstWhere((entry) => entry.value == interval,
+          orElse: () => MapEntry(interval, interval)).key;
 
   String _formatNumber(double value) {
     if (value == 0) return '0';
@@ -341,99 +412,215 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
         .replaceFirst(RegExp(r'\.$'), '');
   }
 
-  String _formatTime(DateTime value) {
-    final local = value.toLocal();
-    String two(int number) => number.toString().padLeft(2, '0');
-    return '${local.year}/${two(local.month)}/${two(local.day)}  ${two(local.hour)}:${two(local.minute)}';
-  }
-
-  Widget _buildCandleCard(String interval, String label) {
-    final state = _candleStates[interval] ?? const _CandleState(loading: true);
-    final candle = state.candle;
-    final rising = candle != null && candle.close >= candle.open;
-    final forming = candle != null &&
-        DateTime.now().toUtc().isBefore(
-          candle.time.add(Duration(seconds: _intervalSeconds(interval))),
-        );
-    final directionColor = rising ? Colors.green : Colors.red;
+  Widget _buildRow(_CandleRowConfig row, int index) {
+    final state = _states[row.id] ?? const _CandleRowState(loading: true);
+    final sources = _sources;
+    final supported = _sourceTimeframes[row.sourceId] ?? const <String>{};
+    final last = state.candles.isEmpty ? null : state.candles.last;
+    final isForming = last != null && DateTime.now().toUtc().isBefore(
+      last.time.add(Duration(seconds: _intervalSeconds(row.interval))),
+    );
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      key: ValueKey(row.id),
+      margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(label,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                if (state.loading)
-                  const SizedBox(
-                    width: 16, height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else if (state.error != null)
-                  const Icon(Icons.error_outline, color: Colors.orange, size: 18)
-                else if (candle != null)
-                  Text(
-                    forming ? 'در حال تشکیل' : 'بسته‌شده',
-                    style: TextStyle(
-                      color: forming ? Colors.orange : directionColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(
+                '${row.symbol} • ${_timeframeLabel(row.interval)} • ${row.count} کندل',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+                textDirection: TextDirection.ltr,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            IconButton(
+              tooltip: 'به‌روزرسانی این ردیف',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _refreshRow(row),
+              icon: const Icon(Icons.refresh, size: 19),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'مدیریت ردیف',
+              onSelected: (value) {
+                if (value == 'up') _moveRow(index, -1);
+                if (value == 'down') _moveRow(index, 1);
+                if (value == 'delete') _removeRow(row);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'up', child: Text('انتقال به بالا')),
+                PopupMenuItem(value: 'down', child: Text('انتقال به پایین')),
+                PopupMenuItem(value: 'delete', child: Text('حذف ردیف')),
               ],
             ),
-            if (state.error != null) ...[
-              const SizedBox(height: 8),
-              Text(state.error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                  maxLines: 3, overflow: TextOverflow.ellipsis),
-            ] else if (candle != null) ...[
-              const SizedBox(height: 8),
-              Text('شروع کندل: ${_formatTime(candle.time)}',
-                  style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  _valueColumn('Open', candle.open),
-                  _valueColumn('High', candle.high),
-                  _valueColumn('Low', candle.low),
-                  _valueColumn('Close', candle.close, color: directionColor),
-                  _valueColumn('Volume', candle.volume),
-                ],
+          ]),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: row.sourceId,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'منبع داده', border: OutlineInputBorder(), isDense: true,
+            ),
+            items: sources.map((source) => DropdownMenuItem(
+              value: source.id, child: Text(source.name),
+            )).toList(),
+            onChanged: (value) => _selectSource(row, value),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            if (_futureSources.contains(row.sourceId)) ...[
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: row.marketType,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'بازار', border: OutlineInputBorder(), isDense: true,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'spot', child: Text('اسپات')),
+                    DropdownMenuItem(value: 'futures', child: Text('فیوچرز')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      _updateRow(row.copyWith(marketType: value, symbol: 'BTCUSDT'));
+                    }
+                  },
+                ),
               ),
-            ] else if (state.loading) ...[
-              const SizedBox(height: 8),
-              const Text('در حال دریافت آخرین کندل...'),
+              const SizedBox(width: 8),
             ],
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _chooseAsset(row),
+                icon: const Icon(Icons.search),
+                label: Text(row.symbol, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                value: row.interval,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'تایم‌فریم', border: OutlineInputBorder(), isDense: true,
+                ),
+                items: _timeframes.entries
+                    .where((entry) => supported.contains(entry.value))
+                    .map((entry) => DropdownMenuItem(
+                      value: entry.value, child: Text(entry.key),
+                    )).toList(),
+                onChanged: (value) {
+                  if (value != null) _updateRow(row.copyWith(interval: value));
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: DropdownButtonFormField<int>(
+                value: _counts.contains(row.count) ? row.count : null,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'تعداد کندل', border: OutlineInputBorder(), isDense: true,
+                ),
+                hint: Text('${row.count}'),
+                items: _counts.map((count) => DropdownMenuItem(
+                  value: count, child: Text('$count'),
+                )).toList(),
+                onChanged: (value) {
+                  if (value != null) _updateRow(row.copyWith(count: value));
+                },
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          if (state.error != null)
+            Text(
+              state.error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          if (state.loading && state.candles.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (state.candles.isNotEmpty) ...[
+            SizedBox(
+              height: 104,
+              child: LayoutBuilder(builder: (context, constraints) {
+                final width = math.max(
+                  constraints.maxWidth,
+                  state.candles.length * 22.0 + 8,
+                );
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: false,
+                  child: SizedBox(
+                    width: width,
+                    height: 104,
+                    child: CustomPaint(
+                      painter: _CandlesPainter(
+                        candles: state.candles,
+                        upColor: Colors.green.shade600,
+                        downColor: Colors.red.shade600,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+            Row(children: [
+              Expanded(
+                child: Text(
+                  '${state.candles.length} کندل • قدیمی ← جدید',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              Text(
+                isForming ? 'کندل آخر در حال تشکیل' : 'آخرین کندل بسته‌شده',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isForming ? Colors.orange : Theme.of(context).colorScheme.secondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ]),
+            if (last != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'O ${_formatNumber(last.open)}   H ${_formatNumber(last.high)}   L ${_formatNumber(last.low)}   C ${_formatNumber(last.close)}',
+                  textDirection: TextDirection.ltr,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
           ],
-        ),
+          if (state.updatedAt != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                'به‌روزرسانی: ${state.updatedAt!.hour.toString().padLeft(2, '0')}:${state.updatedAt!.minute.toString().padLeft(2, '0')}',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
+        ]),
       ),
     );
   }
 
-  Widget _valueColumn(String label, double value, {Color? color}) => Expanded(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(height: 4),
-        Text(
-          _formatNumber(value),
-          textDirection: TextDirection.ltr,
-          style: TextStyle(fontWeight: FontWeight.w700, color: color, fontSize: 12),
-        ),
-      ],
-    ),
-  );
+  int _intervalSeconds(String interval) => const {
+    '1m': 60, '5m': 300, '15m': 900, '30m': 1800,
+    '1h': 3600, '2h': 7200, '4h': 14400,
+    '1d': 86400, '1w': 604800, '1M': 2592000,
+  }[interval] ?? 900;
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
-    _searchController.dispose();
     _candleService.dispose();
     super.dispose();
   }
@@ -451,131 +638,118 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
         title: const Text('آخرین کندل‌ها'),
         actions: [
           IconButton(
-            tooltip: 'به‌روزرسانی',
-            onPressed: () => _loadLatestCandles(),
+            tooltip: 'به‌روزرسانی همه ردیف‌ها',
+            onPressed: _refreshAll,
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          if (_sources.isEmpty)
-            const Card(
+      body: _sources.isEmpty
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text('هیچ‌کدام از اتصال‌های پشتیبانی‌شده صرافی فعال نیستند.'),
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  _initialError ??
+                  'هیچ‌کدام از منابع پشتیبانی‌شده و فعال برای دریافت کندل در دسترس نیستند.',
+                  textAlign: TextAlign.center,
+                ),
               ),
             )
-          else ...[
-            DropdownButtonFormField<String>(
-              value: _sourceId,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'منبع صرافی',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: _sources.map((source) => DropdownMenuItem(
-                value: source.id,
-                child: Text(source.name),
-              )).toList(),
-              onChanged: _selectSource,
-            ),
-            const SizedBox(height: 10),
-            Row(
+          : ListView(
+              padding: const EdgeInsets.all(12),
               children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _marketType,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'نوع بازار',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    items: [
-                      const DropdownMenuItem(value: 'spot', child: Text('اسپات')),
-                      if (_supportsFutures)
-                        const DropdownMenuItem(value: 'futures', child: Text('فیوچرز')),
-                    ],
-                    onChanged: _supportsFutures ? _selectMarketType : null,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _loadingSymbols || _availableQuotes.isEmpty
-                        ? null : _chooseAsset,
-                    icon: const Icon(Icons.search),
-                    label: Text(
-                      _selectedQuote?.symbol ?? (_loadingSymbols ? 'در حال دریافت...' : 'انتخاب دارایی'),
-                      overflow: TextOverflow.ellipsis,
+                Row(children: [
+                  const Expanded(
+                    child: Text(
+                      'ردیف‌های کندل',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                     ),
                   ),
-                ),
-              ],
-            ),
-            if (_sourceError != null) ...[
-              const SizedBox(height: 8),
-              Text(_sourceError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ],
-            if (_loadingSymbols) const LinearProgressIndicator(minHeight: 2),
-            const SizedBox(height: 14),
-            const Text('تایم‌فریم‌ها',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 2,
-              children: _timeframes.entries.where((entry) => _supportedTimeframes.contains(entry.value)).map((entry) => FilterChip(
-                label: Text(entry.key),
-                selected: _selectedTimeframes.contains(entry.value),
-                onSelected: (selected) =>
-                    _toggleTimeframe(entry.value, selected),
-              )).toList(),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text('آخرین کندل هر تایم‌فریم',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                if (_lastUpdated != null)
-                  Text(
-                    'دریافت: ${_formatTime(_lastUpdated!)}',
-                    style: Theme.of(context).textTheme.labelSmall,
+                  FilledButton.icon(
+                    onPressed: _addRow,
+                    icon: const Icon(Icons.add),
+                    label: const Text('افزودن ردیف'),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                if (_rows.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 30),
+                    child: Center(child: Text('هنوز ردیفی اضافه نشده است.')),
+                  )
+                else
+                  ..._rows.asMap().entries.map(
+                    (entry) => _buildRow(entry.value, entry.key),
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            if (_selectedQuote == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: Text('ابتدا یک دارایی انتخاب کن.')),
-              )
-            else if (_selectedTimeframes.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: Text('حداقل یک تایم‌فریم انتخاب کن.')),
-              )
-            else
-              ..._timeframes.entries
-                  .where((entry) => _supportedTimeframes.contains(entry.value) && _selectedTimeframes.contains(entry.value))
-                  .map((entry) => _buildCandleCard(entry.value, entry.key)),
-          ],
-        ],
-      ),
     );
   }
 }
 
-class _CandleState {
-  final MarketCandle? candle;
-  final String? error;
-  final bool loading;
+class _CandlesPainter extends CustomPainter {
+  const _CandlesPainter({
+    required this.candles,
+    required this.upColor,
+    required this.downColor,
+  });
 
-  const _CandleState({this.candle, this.error, this.loading = false});
+  final List<MarketCandle> candles;
+  final Color upColor;
+  final Color downColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (candles.isEmpty || size.width <= 0 || size.height <= 0) return;
+    var minPrice = candles.first.low;
+    var maxPrice = candles.first.high;
+    for (final candle in candles) {
+      minPrice = math.min(minPrice, candle.low);
+      maxPrice = math.max(maxPrice, candle.high);
+    }
+    var range = maxPrice - minPrice;
+    if (range <= 0) range = math.max(maxPrice.abs() * .001, 0.00000001);
+    final padding = size.height * .12;
+    final usableHeight = size.height - padding * 2;
+    double y(double price) =>
+        padding + (maxPrice - price) / range * usableHeight;
+    final slot = size.width / candles.length;
+    final bodyWidth = math.min(12.0, slot * .62);
+    final wickPaint = Paint()
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    final bodyPaint = Paint()..style = PaintingStyle.fill;
+
+    for (var index = 0; index < candles.length; index++) {
+      final candle = candles[index];
+      final rising = candle.close >= candle.open;
+      final color = rising ? upColor : downColor;
+      final centerX = slot * (index + .5);
+      wickPaint.color = color;
+      canvas.drawLine(
+        Offset(centerX, y(candle.high)),
+        Offset(centerX, y(candle.low)),
+        wickPaint,
+      );
+      final top = math.min(y(candle.open), y(candle.close));
+      final bottom = math.max(y(candle.open), y(candle.close));
+      final bodyHeight = math.max(1.5, bottom - top);
+      bodyPaint.color = color;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          centerX - bodyWidth / 2,
+          (top + bottom) / 2 - bodyHeight / 2,
+          bodyWidth,
+          bodyHeight,
+        ),
+        bodyPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CandlesPainter oldDelegate) =>
+      oldDelegate.candles != candles ||
+      oldDelegate.upColor != upColor ||
+      oldDelegate.downColor != downColor;
 }
