@@ -440,9 +440,9 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
   @override
   Widget build(BuildContext context) {
     if (_initializing) {
-      return const Scaffold(
-        appBar: AppBar(title: Text('آخرین کندل‌ها')),
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        appBar: AppBar(title: const Text('آخرین کندل‌ها')),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
     return Scaffold(
