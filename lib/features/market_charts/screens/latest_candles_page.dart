@@ -337,7 +337,8 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     if (value == 0) return '0';
     final digits = value.abs() >= 1000 ? 2 : (value.abs() >= 1 ? 4 : 8);
     return value.toStringAsFixed(digits)
-        .replaceFirst(RegExp(r'(\.\d*?)0+
+        .replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1')
+        .replaceFirst(RegExp(r'\.$'), '');
   }
 
   String _formatTime(DateTime value) {
