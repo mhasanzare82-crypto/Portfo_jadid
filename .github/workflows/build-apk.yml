@@ -20,6 +20,7 @@ on:
       - technical_chart
       - feature/lbankchartfutures
       - feature/multi-source-market-charts
+      - feature/latest-candles-multi-timeframes
     paths:
       - '.github/workflows/build-apk.yml'
       - 'lib/**'
