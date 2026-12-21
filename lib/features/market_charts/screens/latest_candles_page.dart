@@ -37,6 +37,14 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     '1 ماه': '1M',
   };
   static const _defaultTimeframes = <String>{'15m', '1h', '4h'};
+  static const _sourceTimeframes = <String, Set<String>>{
+    'binance': {'1m','5m','15m','30m','1h','2h','4h','1d','1w','1M'},
+    'bybit': {'1m','5m','15m','30m','1h','2h','4h','1d','1w','1M'},
+    'okx': {'1m','5m','15m','30m','1h','2h','4h','1d','1w','1M'},
+    'lbank': {'1m','5m','15m','30m','1h','4h','1d','1w','1M'},
+    'kraken': {'1m','5m','15m','30m','1h','4h','1d','1w'},
+    'coinbase': {'1m','5m','15m','1h','1d'},
+  };
   static const _futureOnly = <String>{'binance', 'bybit', 'okx', 'lbank'};
 
   final _gateway = MarketDataGateway.instance;
@@ -76,6 +84,12 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
       setState(() {
         _sources = sources;
         _sourceId = sources.isEmpty ? null : sources.first.id;
+        _selectedTimeframes = _defaultTimeframes.intersection(
+          _sourceTimeframes[_sourceId] ?? const <String>{},
+        );
+        if (_selectedTimeframes.isEmpty && _sourceId != null) {
+          _selectedTimeframes = {_sourceTimeframes[_sourceId]!.first};
+        }
         _initializing = false;
       });
       if (_sourceId != null) {
@@ -92,6 +106,8 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
 
   String get _exchange => _exchangeNames[_sourceId] ?? '';
   bool get _supportsFutures => _futureOnly.contains(_sourceId);
+  Set<String> get _supportedTimeframes =>
+      _sourceTimeframes[_sourceId] ?? const <String>{};
 
   String _quoteMarketType(MarketQuote quote) {
     if (quote.providerId == 'lbank') return 'futures';
@@ -154,6 +170,12 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     setState(() {
       _sourceId = value;
       _marketType = 'spot';
+      _selectedTimeframes = _defaultTimeframes.intersection(
+        _sourceTimeframes[value] ?? const <String>{},
+      );
+      if (_selectedTimeframes.isEmpty) {
+        _selectedTimeframes = {_sourceTimeframes[value]!.first};
+      }
       _selectedQuote = null;
       _candleStates = {};
     });
@@ -501,7 +523,7 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
             Wrap(
               spacing: 6,
               runSpacing: 2,
-              children: _timeframes.entries.map((entry) => FilterChip(
+              children: _timeframes.entries.where((entry) => _supportedTimeframes.contains(entry.value)).map((entry) => FilterChip(
                 label: Text(entry.key),
                 selected: _selectedTimeframes.contains(entry.value),
                 onSelected: (selected) =>
@@ -535,7 +557,7 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
               )
             else
               ..._timeframes.entries
-                  .where((entry) => _selectedTimeframes.contains(entry.value))
+                  .where((entry) => _supportedTimeframes.contains(entry.value) && _selectedTimeframes.contains(entry.value))
                   .map((entry) => _buildCandleCard(entry.value, entry.key)),
           ],
         ],
