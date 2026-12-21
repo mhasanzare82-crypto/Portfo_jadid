@@ -118,7 +118,7 @@ class MarketCandleService {
   Future<List<MarketCandle>> _okx(String symbol,String interval,bool futures,int limit) async {
     final pair=_pair(symbol);
     final instrument=futures?'$pair-SWAP':pair;
-    final bar={'1h':'1H','4h':'4H','1d':'1D','1w':'1W','1M':'1M'}[interval]??interval;
+    final bar={'1h':'1H','2h':'2H','4h':'4H','1d':'1D','1w':'1W','1M':'1M'}[interval]??interval;
     final data=await _get(Uri.https('www.okx.com','/api/v5/market/candles',{'instId':instrument,'bar':bar,'limit':'$limit'}));
     if(data is! Map || data['code']?.toString()!='0') throw Exception('OKX: ${data is Map?data['msg']:'پاسخ نامعتبر'}');
     return _rows(data['data'],(r)=>MarketCandle(time:_time(r[0]),open:_n(r[1]),high:_n(r[2]),low:_n(r[3]),close:_n(r[4]),volume:_n(r[5])));
