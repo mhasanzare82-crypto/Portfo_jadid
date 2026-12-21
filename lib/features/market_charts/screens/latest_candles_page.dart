@@ -203,8 +203,9 @@ class _LatestCandlesPageState extends State<LatestCandlesPage> {
     final supported = _sourceTimeframes[row.sourceId] ?? const <String>{'15m'};
     return row.copyWith(
       interval: supported.contains(row.interval) ? row.interval : supported.first,
-      marketType: _futureSources.contains(row.sourceId)
-          ? row.marketType : 'spot',
+      marketType: row.sourceId == 'lbank'
+          ? 'futures'
+          : (_futureSources.contains(row.sourceId) ? row.marketType : 'spot'),
       count: row.count.clamp(1, 500).toInt(),
     );
   }
